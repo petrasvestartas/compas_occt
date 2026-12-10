@@ -3,7 +3,9 @@ from compas_viewer import Viewer
 from compas.colors import Color
 from compas.geometry import NurbsSurface
 from compas.geometry import Point
+from compas.geometry import Pointcloud
 from compas.geometry import Polyline
+from compas.itertools import flatten
 
 points = [
     [Point(0, 0, 0), Point(1, 0, 0), Point(2, 0, 0), Point(3, 0, 0)],
@@ -24,7 +26,7 @@ print(string)
 
 other = NurbsSurface.from_jsonstring(string)
 
-print(surface == other)
+print(surface.__data__ == other.__data__)
 
 # ==============================================================================
 # Visualisation
@@ -32,26 +34,30 @@ print(surface == other)
 
 viewer = Viewer()
 
-viewer.scene.add(other)  # type: ignore
+viewer.scene.add(other)
 
 # control polygon of original
 
-points = list(surface.points)
-viewer.scene.add([Polyline(row) for row in points], linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
-viewer.scene.add([Polyline(col) for col in zip(*points)], linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
-viewer.scene.add(points, pointsize=10)
+points = surface.control_points
+for row in points:
+    viewer.scene.add(Polyline(row), linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
+for col in zip(*points):
+    viewer.scene.add(Polyline(col), linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
+viewer.scene.add(Pointcloud(list(flatten(points))), pointsize=10)
 
 # isocurves of original
 
 u_curves = []
-for u in surface.space_u(7):  # type: ignore
+for u in surface.space_u(7):
     u_curves.append(surface.isocurve_u(u).to_polyline())
 
 v_curves = []
-for v in surface.space_v(7):  # type: ignore
+for v in surface.space_v(7):
     v_curves.append(surface.isocurve_v(v).to_polyline())
 
-viewer.scene.add(u_curves, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
-viewer.scene.add(v_curves, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
+for curve in u_curves:
+    viewer.scene.add(curve, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
+for curve in v_curves:
+    viewer.scene.add(curve, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
 
 viewer.show()

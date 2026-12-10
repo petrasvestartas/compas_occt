@@ -3,7 +3,9 @@ import pathlib
 from compas_viewer import Viewer
 
 from compas.datastructures import Mesh
-from compas.files import OBJ
+from compas.files import obj_data
+from compas.files import read_obj
+from compas.geometry import Brep
 from compas.geometry import Scale
 from compas.geometry import Translation
 from compas.tolerance import TOL
@@ -13,9 +15,8 @@ TOL.lineardeflection = 0.1
 
 # Read the OBJ as 9 separate solids. Mesh.from_obj welds the touching solids into one
 # mesh; reading the raw vertices/faces keeps them apart so Mesh.exploded recovers all 9.
-obj = OBJ(pathlib.Path(__file__).parent / "merge_test.obj")
-obj.read()
-mesh = Mesh.from_vertices_and_faces(obj.reader.vertices, obj.reader.faces)
+data = obj_data(read_obj(pathlib.Path(__file__).parent / "merge_test.obj"))
+mesh = Mesh.from_vertices_and_faces(data.vertices, data.faces)
 solids = mesh.exploded()
 print("separate solids:", len(solids))
 
@@ -41,6 +42,7 @@ viewer = Viewer()
 scale = Scale.from_factors([0.001, 0.001, 0.001])
 for solid in solids:
     viewer.scene.add(solid.transformed(Translation.from_vector([-1.2, 0, 0]) * scale), show_points=False)
-viewer.scene.add(brep.transformed(Translation.from_vector([1.2, 0, 0]) * scale), show_points=False)
+merged = brep.transformed(Translation.from_vector([1.2, 0, 0]) * scale)
+viewer.scene.add(Brep.from_native(merged.native_brep), show_points=False)
 
 viewer.show()

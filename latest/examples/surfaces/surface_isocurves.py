@@ -20,14 +20,16 @@ surface = NurbsSurface.from_points(points=points)
 viewer = Viewer()
 
 u_curves = []
-for u in surface.space_u(17):  # type: ignore
+for u in surface.space_u(17):
     u_curves.append(surface.isocurve_u(u).to_polyline())
 
 v_curves = []
-for v in surface.space_v(17):  # type: ignore
+for v in surface.space_v(17):
     v_curves.append(surface.isocurve_v(v).to_polyline())
 
-viewer.scene.add(u_curves, linecolor=Color.red(), linewidth=3)
-viewer.scene.add(v_curves, linecolor=Color.green(), linewidth=3)
+for curve in u_curves:
+    viewer.scene.add(curve, linecolor=Color.red(), linewidth=3)
+for curve in v_curves:
+    viewer.scene.add(curve, linecolor=Color.green(), linewidth=3)
 
 viewer.show()

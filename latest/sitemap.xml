@@ -53,6 +53,10 @@
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>
+         <loc>https://petrasvestartas.github.io/compas_occt/latest/api/compas_occt.files/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
          <loc>https://petrasvestartas.github.io/compas_occt/latest/api/compas_occt.geometry.OCCCurve/</loc>
          <lastmod>2026-12-10</lastmod>
     </url>
@@ -70,6 +74,10 @@
     </url>
     <url>
          <loc>https://petrasvestartas.github.io/compas_occt/latest/api/compas_occt.geometry.OCCSurface/</loc>
+         <lastmod>2026-12-10</lastmod>
+    </url>
+    <url>
+         <loc>https://petrasvestartas.github.io/compas_occt/latest/api/compas_occt.intersections/</loc>
          <lastmod>2026-12-10</lastmod>
     </url>
     <url>

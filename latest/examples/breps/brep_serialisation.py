@@ -2,6 +2,7 @@ from compas_viewer import Viewer
 
 import compas
 from compas.geometry import Box
+from compas.geometry import Brep
 from compas.geometry import Circle
 from compas.geometry import Cylinder
 from compas.geometry import Frame
@@ -34,8 +35,7 @@ def brep_with_hole():
         ),
     )
     curve = NurbsCurve.from_circle(circle)
-    edge = OCCBrepEdge.from_curve_and_surface(curve=curve, surface=surface)
-    loop = OCCBrepLoop.from_edges([edge])
+    loop = OCCBrepLoop.from_curves_and_surface([curve], surface)
     face = OCCBrepFace.from_surface(surface)
     face.add_loop(loop)
     brep = OCCBrep.from_brepfaces([face])
@@ -52,7 +52,7 @@ def brep_with_holes():
     loop3 = OCCBrepLoop.from_edges([OCCBrepEdge.from_circle(circle3)])
 
     face = OCCBrepFace.from_plane(Plane.worldXY(), domain_u=(-5, 5), domain_v=(-5, 5))
-    face.add_loops([loop1, loop2, loop3], reverse=True)
+    face.add_loops([loop1, loop2, loop3])
 
     brep = OCCBrep.from_brepfaces([face])
     return brep
@@ -86,12 +86,12 @@ brep = brep_from_booleans()
 # brep = brep_with_hole()
 # brep = brep_with_holes()
 
-brep: OCCBrep = compas.json_loads(compas.json_dumps(brep))  # type: ignore
+brep = compas.json_loads(compas.json_dumps(brep))
 
 # =============================================================================
 # Viz
 # =============================================================================
 
 viewer = Viewer()
-viewer.scene.add(brep)
+viewer.scene.add(Brep.from_native(brep.native_brep))
 viewer.show()

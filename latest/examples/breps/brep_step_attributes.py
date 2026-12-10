@@ -4,6 +4,7 @@ import tempfile
 from compas_viewer import Viewer
 
 from compas.geometry import Box
+from compas.geometry import Brep
 from compas.tolerance import TOL
 from compas_occt.brep import OCCBrep
 
@@ -36,6 +37,6 @@ viewer.renderer.camera.target = [0, 0, 0]
 viewer.renderer.camera.position = [5, -8, 4]
 
 shape, name, attributes = result[0]
-viewer.scene.add(shape, name=name)
+viewer.scene.add(Brep.from_native(shape.native_brep), name=name)
 
 viewer.show()

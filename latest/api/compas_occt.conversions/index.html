@@ -14,14 +14,14 @@
         <link rel="prev" href="../compas_occt.brep.OCCBrep/">
       
       
-        <link rel="next" href="../../license/">
+        <link rel="next" href="../compas_occt.files/">
       
       
         
       
       
       <link rel="icon" href="../../public/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.2">
     
     
       
@@ -1997,6 +1997,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -3321,6 +3325,62 @@
   
 </nav>
       
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compas_occt.files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compas_occt.intersections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intersections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
     </li>
   
 
@@ -5039,7 +5099,7 @@
 
 
 <a href="#compas_occt.conversions.compas_transformation_to_trsf" class="headerlink" title="Permanent link">¤</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">compas_transformation_to_trsf</span><span class="p">(</span><span class="n">matrix</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">]</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">compas_transformation_to_trsf</span><span class="p">(</span><span class="n">matrix</span><span class="p">:</span> <span class="n"><span title="compas.geometry._typing.TransformationType">TransformationType</span></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#float">float</a></span><span class="p">]</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -5054,10 +5114,10 @@ this returns that 12-float list, which the C++ transform functions accept direct
     <ul>
         <li class="doc-section-item field-body">
             <b><code>matrix</code></b>
-              (<code><a class="autorefs autorefs-external" title="compas.geometry.Transformation" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Transformation">Transformation</a></code>)
+              (<code><span title="compas.geometry._typing.TransformationType">TransformationType</span></code>)
           –
           <div class="doc-md-description">
-            <p>A COMPAS transformation.</p>
+            <p>A COMPAS transformation or a nested transformation matrix.</p>
           </div>
         </li>
     </ul>
@@ -5070,6 +5130,19 @@ this returns that 12-float list, which the C++ transform functions accept direct
           –
           <div class="doc-md-description">
             <p>The row-major list of the first 12 matrix values.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Raises:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/exceptions.html#ValueError">ValueError</a></code>
+            –
+          <div class="doc-md-description">
+            <p>If the matrix is not 4x4 affine or contains a shear or nonuniform
+scale that <code>gp_Trsf</code> cannot represent exactly.</p>
           </div>
         </li>
     </ul>
@@ -6271,13 +6344,13 @@ this returns that 12-float list, which the C++ transform functions accept direct
         
         
           
-          <a href="../../license/" class="md-footer__link md-footer__link--next" aria-label="Next: License">
+          <a href="../compas_occt.files/" class="md-footer__link md-footer__link--next" aria-label="Next: Files">
             <div class="md-footer__title">
               <span class="md-footer__direction">
                 Next
               </span>
               <div class="md-ellipsis">
-                License
+                Files
               </div>
             </div>
             <div class="md-footer__button md-icon">

@@ -1,6 +1,7 @@
 from compas_viewer import Viewer
 
 from compas.colors import Color
+from compas.geometry import Brep
 from compas.geometry import Point
 from compas.geometry import Polyhedron
 from compas.geometry import Polyline
@@ -35,7 +36,7 @@ viewer = Viewer()
 viewer.renderer.camera.target = [0, 0, 0]
 viewer.renderer.camera.position = [4, -6, 3]
 
-viewer.scene.add(brep, opacity=0.3, show_points=False, linewidth=1, linecolor=Color(0.7, 0.7, 0.7))
+viewer.scene.add(Brep.from_native(brep.native_brep), opacity=0.3, show_points=False, linewidth=1, linecolor=Color(0.7, 0.7, 0.7))
 
 for polyline in faces:
     viewer.scene.add(polyline, linewidth=4, linecolor=Color.red(), show_points=False)

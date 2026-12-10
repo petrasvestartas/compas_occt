@@ -19,7 +19,7 @@
       
       
       <link rel="icon" href="public/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.2">
     
     
       
@@ -2003,6 +2003,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2500,6 +2504,62 @@
 
               
             
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="api/compas_occt.files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="api/compas_occt.intersections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intersections
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
           </ul>
         </nav>
       
@@ -2703,7 +2763,10 @@
 <p>COMPAS OCCT provides direct, lean nanobind bindings to the OCCT 8 geometry kernel
 of <a href="https://www.opencascade.com/open-cascade-technology/">Open CasCade</a>.
 The backend is a single compiled extension module, with no dependency on <code>pythonocc-core</code>.</p>
-<p><code>compas_occt.geometry</code> defines <code>compas_occt.geometry.Curve</code>, <code>compas_occt.geometry.NurbsCurve</code>, <code>compas_occt.geometry.Surface</code> and <code>compas_occt.geometry.NurbsSurface</code>, which are wrappers around <code>Geom_Curve</code>, <code>Geom_BSplineCurve</code>, <code>Geom_Surface</code> and <code>Geom_BSplineSurface</code> of OCC, repsectively.</p>
+<p><code>compas_occt</code> is built for COMPAS 3 (<code>compas&gt;=3,&lt;4</code>) and Python 3.12+. It registers its plugins
+through the <code>compas.plugins</code> entry points, so the core COMPAS types (<code>Brep</code>, <code>NurbsCurve</code>,
+<code>NurbsSurface</code>, intersections) use OCCT as soon as the package is installed.</p>
+<p><code>compas_occt.geometry</code> defines <code>OCCCurve</code>, <code>OCCNurbsCurve</code>, <code>OCCSurface</code> and <code>OCCNurbsSurface</code>, which are wrappers around <code>Geom_Curve</code>, <code>Geom_BSplineCurve</code>, <code>Geom_Surface</code> and <code>Geom_BSplineSurface</code> of OCC, respectively.</p>
 <p>The <code>compas_occt</code> wrappers provide an API for working with NURBS curves and surfaces similar to the API of RhinoCommon.
 <code>compas_occt.brep</code> is a package for working with Boundary Representation (Brep) objects with the NURBS curves and surfaces of <code>compas_occt.geometry</code> as underlying geometry.</p>
 

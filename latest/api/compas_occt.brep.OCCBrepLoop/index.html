@@ -21,7 +21,7 @@
       
       
       <link rel="icon" href="../../public/favicon.ico">
-      <meta name="generator" content="mkdocs-1.6.1, mkdocs-material-9.8.2">
+      <meta name="generator" content="mkdocs-ProperDocs 1.6.7, mkdocs-material-9.8.2">
     
     
       
@@ -1997,6 +1997,10 @@
       
         
       
+        
+      
+        
+      
     
     
     
@@ -2462,6 +2466,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#compas_occt.brep.OCCBrepLoop.from_curves_and_surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_curves_and_surface
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#compas_occt.brep.OCCBrepLoop.from_edges" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2631,6 +2646,62 @@
     
   
     Conversions
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compas_occt.files/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Files
+  
+
+    
+  </span>
+  
+  
+
+      </a>
+    </li>
+  
+
+              
+            
+              
+                
+  
+  
+  
+  
+    <li class="md-nav__item">
+      <a href="../compas_occt.intersections/" class="md-nav__link">
+        
+  
+  
+  <span class="md-ellipsis">
+    
+  
+    Intersections
   
 
     
@@ -2854,6 +2925,17 @@
 </li>
         
           <li class="md-nav__item">
+  <a href="#compas_occt.brep.OCCBrepLoop.from_curves_and_surface" class="md-nav__link">
+    <span class="md-ellipsis">
+      
+        <code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_curves_and_surface
+      
+    </span>
+  </a>
+  
+</li>
+        
+          <li class="md-nav__item">
   <a href="#compas_occt.brep.OCCBrepLoop.from_edges" class="md-nav__link">
     <span class="md-ellipsis">
       
@@ -2964,7 +3046,7 @@
 
 
 <a href="#compas_occt.brep.OCCBrepLoop" class="headerlink" title="Permanent link">¤</a></h1>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">OCCBrepLoop</span><span class="p">(</span><span class="n">occ_wire</span><span class="p">)</span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">OCCBrepLoop</span><span class="p">(</span><span class="n">occ_wire</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">_attributes</span><span class="p">:</span> <span class="n"><span title="compas_occt.brep._element_attributes._ElementAttributes">_ElementAttributes</span></span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span>
 </span></code></pre></div>
 
     <div class="doc doc-contents first">
@@ -2990,7 +3072,7 @@
     <ul>
         <li class="doc-section-item field-body">
           <b><code><span title="compas_occt.brep.OCCBrepLoop.vertices">vertices</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<a class="autorefs autorefs-internal" title="            OCCBrepVertex (compas_occt.brep.OCCBrepVertex)" href="../compas_occt.brep.OCCBrepVertex/#compas_occt.brep.OCCBrepVertex">OCCBrepVertex</a>]</code>)
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<a class="autorefs autorefs-external" title="compas.geometry.BrepVertex" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.BrepVertex">BrepVertex</a>]</code>)
           –
           <div class="doc-md-description">
             <p>List of BRep vertices.</p>
@@ -2998,7 +3080,7 @@
         </li>
         <li class="doc-section-item field-body">
           <b><code><span title="compas_occt.brep.OCCBrepLoop.edges">edges</span></code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<a class="autorefs autorefs-internal" title="            OCCBrepEdge (compas_occt.brep.OCCBrepEdge)" href="../compas_occt.brep.OCCBrepEdge/#compas_occt.brep.OCCBrepEdge">OCCBrepEdge</a>]</code>)
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<a class="autorefs autorefs-external" title="compas.geometry.BrepEdge" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.BrepEdge">BrepEdge</a>]</code>)
           –
           <div class="doc-md-description">
             <p>List of BRep edges.</p>
@@ -3046,6 +3128,12 @@
   </span>
 
             <ul class="doc doc-backlink-list">
+      <li class="doc doc-backlink">
+            <span class="doc doc-backlink-crumb last">
+      <a href="#compas_occt.brep.OCCBrepLoop.from_curves_and_surface"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_curves_and_surface</a>
+  </span>
+
+      </li>
       <li class="doc doc-backlink">
             <span class="doc doc-backlink-crumb last">
       <a href="#compas_occt.brep.OCCBrepLoop.from_edges"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_edges</a>
@@ -3121,18 +3209,6 @@
             <ul class="doc doc-backlink-list">
       <li class="doc doc-backlink">
             <span class="doc doc-backlink-crumb last">
-      <a href="../compas_occt.brep.OCCBrepFace/#compas_occt.brep.OCCBrepFace.add_loop"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;add_loop</a>
-  </span>
-
-      </li>
-      <li class="doc doc-backlink">
-            <span class="doc doc-backlink-crumb last">
-      <a href="../compas_occt.brep.OCCBrepFace/#compas_occt.brep.OCCBrepFace.add_loops"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;add_loops</a>
-  </span>
-
-      </li>
-      <li class="doc doc-backlink">
-            <span class="doc doc-backlink-crumb last">
       <a href="../compas_occt.brep.OCCBrepFace/#compas_occt.brep.OCCBrepFace.from_cone"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_cone</a>
   </span>
 
@@ -3151,6 +3227,12 @@
       </li>
       <li class="doc doc-backlink">
             <span class="doc doc-backlink-crumb last">
+      <a href="../compas_occt.brep.OCCBrepFace/#compas_occt.brep.OCCBrepFace.from_polygon"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_polygon</a>
+  </span>
+
+      </li>
+      <li class="doc doc-backlink">
+            <span class="doc doc-backlink-crumb last">
       <a href="../compas_occt.brep.OCCBrepFace/#compas_occt.brep.OCCBrepFace.from_sphere"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_sphere</a>
   </span>
 
@@ -3164,31 +3246,6 @@
       <li class="doc doc-backlink">
             <span class="doc doc-backlink-crumb last">
       <a href="../compas_occt.brep.OCCBrepFace/#compas_occt.brep.OCCBrepFace.from_torus"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;from_torus</a>
-  </span>
-
-      </li>
-  </ul>
-
-      </li>
-      <li class="doc doc-backlink">
-            <span class="doc doc-backlink-crumb">
-      <a href="#compas_occt.brep.OCCBrepLoop"><code class="doc-symbol doc-symbol-toc doc-symbol-class"></code>&nbsp;OCCBrepLoop</a>
-  </span>
-
-            <span class="doc doc-backlink-crumb">
-      <a href="#compas_occt.brep.OCCBrepLoop-functions">Methods:</a>
-  </span>
-
-            <ul class="doc doc-backlink-list">
-      <li class="doc doc-backlink">
-            <span class="doc doc-backlink-crumb last">
-      <a href="#compas_occt.brep.OCCBrepLoop.is_equal"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;is_equal</a>
-  </span>
-
-      </li>
-      <li class="doc doc-backlink">
-            <span class="doc doc-backlink-crumb last">
-      <a href="#compas_occt.brep.OCCBrepLoop.is_same"><code class="doc-symbol doc-symbol-toc doc-symbol-method"></code>&nbsp;is_same</a>
   </span>
 
       </li>
@@ -3259,6 +3316,64 @@
 <div class="doc doc-object doc-function">
 
 
+<h3 id="compas_occt.brep.OCCBrepLoop.from_curves_and_surface" class="doc doc-heading">
+<code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">from_curves_and_surface</span>
+
+
+  <span class="doc doc-labels">
+      <small class="doc doc-label doc-label-classmethod"><code>classmethod</code></small>
+  </span>
+
+<a href="#compas_occt.brep.OCCBrepLoop.from_curves_and_surface" class="headerlink" title="Permanent link">¤</a></h3>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">from_curves_and_surface</span><span class="p">(</span><span class="n">curves</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="compas.geometry.Curve" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Curve">Curve</a></span><span class="p">],</span> <span class="n">surface</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="compas.geometry.Surface" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Surface">Surface</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></span>
+</span></code></pre></div>
+
+    <div class="doc doc-contents ">
+
+        <p>Construct a loop by projecting and embedding curves on a surface.</p>
+
+
+<p><span class="doc-section-title">Parameters:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+            <b><code>curves</code></b>
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<a class="autorefs autorefs-external" title="compas.geometry.Curve" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Curve">Curve</a>]</code>)
+          –
+          <div class="doc-md-description">
+            <p>The ordered boundary curves.</p>
+          </div>
+        </li>
+        <li class="doc-section-item field-body">
+            <b><code>surface</code></b>
+              (<code><a class="autorefs autorefs-external" title="compas.geometry.Surface" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.Surface">Surface</a></code>)
+          –
+          <div class="doc-md-description">
+            <p>The surface on which to project and embed the curves.</p>
+          </div>
+        </li>
+    </ul>
+
+
+<p><span class="doc-section-title">Returns:</span></p>
+    <ul>
+        <li class="doc-section-item field-body">
+              <code><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></code>
+          –
+          <div class="doc-md-description">
+            <p>The embedded boundary loop.</p>
+          </div>
+        </li>
+    </ul>
+
+          
+
+    </div>
+
+</div>
+
+<div class="doc doc-object doc-function">
+
+
 <h3 id="compas_occt.brep.OCCBrepLoop.from_edges" class="doc doc-heading">
 <code class="doc-symbol doc-symbol-heading doc-symbol-method"></code>            <span class="doc doc-object-name doc-function-name">from_edges</span>
 
@@ -3268,7 +3383,7 @@
   </span>
 
 <a href="#compas_occt.brep.OCCBrepLoop.from_edges" class="headerlink" title="Permanent link">¤</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">from_edges</span><span class="p">(</span><span class="n">edges</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-internal" title="            OCCBrepEdge (compas_occt.brep.OCCBrepEdge)" href="../compas_occt.brep.OCCBrepEdge/#compas_occt.brep.OCCBrepEdge">OCCBrepEdge</a></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">from_edges</span><span class="p">(</span><span class="n">edges</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" title="collections.abc.Sequence" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence">Sequence</a></span><span class="p">[</span><span class="n"><a class="autorefs autorefs-external" title="compas.geometry.BrepEdge" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.BrepEdge">BrepEdge</a></span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -3280,7 +3395,7 @@
     <ul>
         <li class="doc-section-item field-body">
             <b><code>edges</code></b>
-              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/stdtypes.html#list">list</a>[<a class="autorefs autorefs-internal" title="            OCCBrepEdge (compas_occt.brep.OCCBrepEdge)" href="../compas_occt.brep.OCCBrepEdge/#compas_occt.brep.OCCBrepEdge">OCCBrepEdge</a>]</code>)
+              (<code><a class="autorefs autorefs-external" title="collections.abc.Sequence" href="https://docs.python.org/3/library/collections.abc.html#collections.abc.Sequence">Sequence</a>[<a class="autorefs autorefs-external" title="compas.geometry.BrepEdge" href="https://compas.dev/compas/latest/reference/compas.geometry/#compas.geometry.BrepEdge">BrepEdge</a>]</code>)
           –
           <div class="doc-md-description">
             <p>The edges.</p>
@@ -3414,7 +3529,7 @@
 
 
 <a href="#compas_occt.brep.OCCBrepLoop.is_equal" class="headerlink" title="Permanent link">¤</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">is_equal</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">is_equal</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#object">object</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -3427,7 +3542,7 @@
     <ul>
         <li class="doc-section-item field-body">
             <b><code>other</code></b>
-              (<code><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></code>)
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#object">object</a></code>)
           –
           <div class="doc-md-description">
             <p>The other loop.</p>
@@ -3461,7 +3576,7 @@
 
 
 <a href="#compas_occt.brep.OCCBrepLoop.is_same" class="headerlink" title="Permanent link">¤</a></h3>
-<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">is_same</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span>
+<div class="language-python doc-signature highlight"><pre><span></span><code><span id="__span-0-1"><a id="__codelineno-0-1" name="__codelineno-0-1" href="#__codelineno-0-1"></a><span class="nf">is_same</span><span class="p">(</span><span class="n">other</span><span class="p">:</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#object">object</a></span><span class="p">)</span> <span class="o">-&gt;</span> <span class="n"><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#bool">bool</a></span>
 </span></code></pre></div>
 
     <div class="doc doc-contents ">
@@ -3474,7 +3589,7 @@
     <ul>
         <li class="doc-section-item field-body">
             <b><code>other</code></b>
-              (<code><a class="autorefs autorefs-internal" title="            OCCBrepLoop (compas_occt.brep.breploop.OCCBrepLoop)" href="#compas_occt.brep.OCCBrepLoop">OCCBrepLoop</a></code>)
+              (<code><a class="autorefs autorefs-external" href="https://docs.python.org/3/builtins/functions.html#object">object</a></code>)
           –
           <div class="doc-md-description">
             <p>The other loop.</p>
