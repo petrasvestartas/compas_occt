@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+### Changed
+
+### Removed
+
+
+## [0.2.0] 2026-12-10
+
 ### Changed
 
 - Ported to COMPAS 3, following the `c3-upgrade` branches of `compas_occ` and `compas_framework`.
