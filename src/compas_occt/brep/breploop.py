@@ -1,13 +1,22 @@
+from collections.abc import Sequence
+from typing import Optional
+
+from compas.geometry import BrepEdge
 from compas.geometry import BrepLoop
+from compas.geometry import BrepVertex
+from compas.geometry import Curve
 from compas.geometry import Polygon
 from compas.geometry import Polyline
+from compas.geometry import Surface
 from compas.itertools import pairwise
 from compas_occt import _occt as _brep
-from compas_occt.brep import OCCBrepEdge
-from compas_occt.brep import OCCBrepVertex
+
+from ._element_attributes import _ElementAttributes
+from .brepedge import OCCBrepEdge
+from .brepvertex import OCCBrepVertex
 
 
-def wire_from_edges(edges: list[OCCBrepEdge]):
+def wire_from_edges(edges: Sequence[BrepEdge]):
     """Construct a wire from a list of edges.
 
     Parameters
@@ -20,7 +29,7 @@ def wire_from_edges(edges: list[OCCBrepEdge]):
     Shape
 
     """
-    return _brep.make_wire([edge.occ_edge for edge in edges])
+    return _brep.make_wire([edge.native_edge for edge in edges])
 
 
 class OCCBrepLoop(BrepLoop):
@@ -48,14 +57,15 @@ class OCCBrepLoop(BrepLoop):
     def __from_data__(cls, data: dict) -> "OCCBrepLoop":
         raise NotImplementedError
 
-    def __init__(self, occ_wire):
+    def __init__(self, occ_wire, *, _attributes: Optional[_ElementAttributes] = None) -> None:
         super().__init__()
         self._occ_wire = occ_wire
+        self._attributes_owner = _attributes
 
-    def __eq__(self, other: "OCCBrepLoop") -> bool:
+    def __eq__(self, other: object) -> bool:
         return self.is_equal(other)
 
-    def is_same(self, other: "OCCBrepLoop") -> bool:
+    def is_same(self, other: object) -> bool:
         """Check if this loop is the same as another loop.
 
         Two loops are the same if they have the same location.
@@ -75,7 +85,7 @@ class OCCBrepLoop(BrepLoop):
             return False
         return _brep.shape_is_same(self.occ_wire, other.occ_wire)
 
-    def is_equal(self, other: "OCCBrepLoop") -> bool:
+    def is_equal(self, other: object) -> bool:
         """Check if this loop is equal to another loop.
 
         Two loops are equal if they have the same location and orientation.
@@ -107,6 +117,10 @@ class OCCBrepLoop(BrepLoop):
     def occ_wire(self):
         return self._occ_wire
 
+    @property
+    def native_loop(self):
+        return self._occ_wire
+
     @occ_wire.setter
     def occ_wire(self, loop) -> None:
         self._occ_wire = loop
@@ -120,15 +134,15 @@ class OCCBrepLoop(BrepLoop):
         return _brep.is_valid(self.occ_wire)
 
     @property
-    def vertices(self) -> list[OCCBrepVertex]:
-        return [OCCBrepVertex(vertex) for vertex in _brep.wire_explore_vertices(self.occ_wire)]
+    def vertices(self) -> list[BrepVertex]:
+        return [OCCBrepVertex(vertex, _attributes=self._attributes_owner) for vertex in _brep.wire_explore_vertices(self.occ_wire)]
 
     @property
-    def edges(self) -> list[OCCBrepEdge]:
-        return [OCCBrepEdge(edge) for edge in _brep.wire_explore_edges(self.occ_wire)]
+    def edges(self) -> list[BrepEdge]:
+        return [OCCBrepEdge(edge, _attributes=self._attributes_owner) for edge in _brep.wire_explore_edges(self.occ_wire)]
 
     @edges.setter
-    def edges(self, edges: list[OCCBrepEdge]) -> None:
+    def edges(self, edges: list[BrepEdge]) -> None:
         self.occ_wire = wire_from_edges(edges)
 
     # ==============================================================================
@@ -136,7 +150,7 @@ class OCCBrepLoop(BrepLoop):
     # ==============================================================================
 
     @classmethod
-    def from_edges(cls, edges: list[OCCBrepEdge]) -> "OCCBrepLoop":
+    def from_edges(cls, edges: Sequence[BrepEdge]) -> "OCCBrepLoop":
         """Construct a loop from a collection of edges.
 
         Parameters
@@ -150,6 +164,29 @@ class OCCBrepLoop(BrepLoop):
 
         """
         return cls(wire_from_edges(edges))
+
+    @classmethod
+    def from_curves_and_surface(cls, curves: list[Curve], surface: Surface) -> "OCCBrepLoop":
+        """Construct a loop by projecting and embedding curves on a surface.
+
+        Parameters
+        ----------
+        curves
+            The ordered boundary curves.
+        surface
+            The surface on which to project and embed the curves.
+
+        Returns
+        -------
+        OCCBrepLoop
+            The embedded boundary loop.
+
+        """
+        edges = [OCCBrepEdge.from_curve_and_surface(curve, surface) for curve in curves]
+        loop = cls.from_edges(edges)
+        if not loop.is_valid:
+            raise ValueError("The embedded curves do not form a valid loop.")
+        return loop
 
     @classmethod
     def from_polyline(cls, polyline: Polyline) -> "OCCBrepLoop":

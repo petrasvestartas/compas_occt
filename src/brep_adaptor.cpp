@@ -18,6 +18,8 @@
 #include <Geom_BezierCurve.hxx>
 #include <Geom_BSplineCurve.hxx>
 #include <Geom_BSplineSurface.hxx>
+#include <Geom_TrimmedCurve.hxx>
+#include <GeomConvert.hxx>
 #include <gp_Circ.hxx>
 #include <gp_Elips.hxx>
 #include <gp_Hypr.hxx>
@@ -78,6 +80,17 @@ static std::vector<Triple> edge_to_bezier(const Shape& edge) {
 static GeomCurve edge_to_bspline(const Shape& edge) {
     BRepAdaptor_Curve adaptor(TopoDS::Edge(edge.shape));
     return GeomCurve(adaptor.BSpline());
+}
+
+// Any edge (line, circle, ... B-spline) as a B-spline trimmed to the edge range, with the
+// edge's location applied.
+static GeomCurve edge_to_nurbscurve(const Shape& edge) {
+    double first, last;
+    TopoDS_Edge e = TopoDS::Edge(edge.shape);
+    opencascade::handle<Geom_Curve> curve = BRep_Tool::Curve(e, first, last);
+    if (curve.IsNull()) throw std::invalid_argument("The edge has no 3D curve.");
+    opencascade::handle<Geom_TrimmedCurve> trimmed = new Geom_TrimmedCurve(curve, first, last);
+    return GeomCurve(GeomConvert::CurveToBSplineCurve(trimmed));
 }
 
 // ---------------------------------------------------------------------------
@@ -146,6 +159,7 @@ void register_adaptor(nb::module_& m) {
     m.def("edge_to_parabola", &edge_to_parabola);
     m.def("edge_to_bezier", &edge_to_bezier);
     m.def("edge_to_bspline", &edge_to_bspline);
+    m.def("edge_to_nurbscurve", &edge_to_nurbscurve, "edge"_a);
     m.def("face_type", &face_type);
     m.def("face_to_plane", &face_to_plane);
     m.def("face_to_cylinder", &face_to_cylinder);

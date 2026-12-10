@@ -16,10 +16,3 @@ TEMP = os.path.abspath(os.path.join(HOME, "temp"))
 
 
 __all__ = ["HOME", "DATA", "DOCS", "TEMP"]
-
-__all_plugins__ = [
-    "compas_occt.geometry.curves",
-    "compas_occt.geometry.surfaces",
-    "compas_occt.brep",
-    "compas_occt.scene",
-]

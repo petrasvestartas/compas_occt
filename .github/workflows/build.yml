@@ -1,28 +1,52 @@
 name: build
 
 on:
-  push:
-    branches:
-      - main
   pull_request:
-    branches:
-      - main
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  lint:
-    if: ${{ !contains(github.event.pull_request.labels.*.name, 'docs-only') }}
+  quality:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: "4"
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.12"
-      - run: pip install ruff
-      - run: ruff check src tests
+          persist-credentials: false
+      # OCCT's Visualization toolkits (linked for the XDE STEP-attributes path) need X11/GL headers.
+      - name: Install OCCT system prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxmu-dev libxi-dev
+      # OCCT is compiled from source into external/ (30-60 min); cache it so `uv sync` only
+      # rebuilds the nanobind module.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: external
+          key: occt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('CMakeLists.txt') }}
+      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        with:
+          python-version: ${{ matrix.python }}
+          dependency-groups: dev
+          extras: ""
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pyright
+      - run: uv run pytest
 
-  build_wheels:
-    name: cibuildwheel on ${{ matrix.platform }}
-    needs: [lint]
+  wheels:
+    needs: quality
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -30,39 +54,138 @@ jobs:
         include:
           - os: ubuntu-latest
             platform: manylinux
-          # Native runner per arch. OCCT compiles to architecture-specific static libs, so
-          # (unlike header-only CGAL / compas_cgal) it can't be cross-compiled on one runner --
-          # the x86_64 link fails against arm64 OCCT objects. macos-13 (Intel) was retired by
-          # GitHub in Dec 2025; macos-15-intel is the current Intel runner (until ~Aug 2027).
+            arch: x86_64
+          # Native runner per arch: OCCT compiles to architecture-specific static libraries,
+          # so the macOS wheels cannot be cross-compiled on one runner.
           - os: macos-15-intel
-            platform: mac-intel
-          - os: macos-14
-            platform: mac-arm
+            platform: macos-x86_64
+            arch: x86_64
+          - os: macos-15
+            platform: macos-arm64
+            arch: arm64
           - os: windows-latest
             platform: windows
+            arch: AMD64
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - name: Install cibuildwheel
-        run: pipx install cibuildwheel==2.23.1
-      - name: Build wheels (also runs the test suite per pyproject test-command)
-        run: cibuildwheel --output-dir wheelhouse .
-      - uses: actions/upload-artifact@v4
+          persist-credentials: false
+      # Native CMake/cibuildwheel settings and wheel composition remain in pyproject.toml.
+      - uses: pypa/cibuildwheel@c923d83ad9c1bc00211c5041d0c3f73294ff88f6 # v2.23.3
+        env:
+          CIBW_ARCHS: ${{ matrix.arch }}
+        with:
+          output-dir: wheelhouse
+      - name: Verify wheel contents
+        shell: bash
+        run: python .github/scripts/verify_native_wheel.py wheelhouse/*.whl
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: wheels-${{ matrix.platform }}
           path: wheelhouse/*.whl
+          if-no-files-found: error
 
-  build_sdist:
-    name: Build source distribution
+  wheel-smoke:
+    needs: wheels
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            platform: manylinux
+            python: "3.12"
+          - os: ubuntu-latest
+            platform: manylinux
+            python: "3.14"
+          - os: macos-15-intel
+            platform: macos-x86_64
+            python: "3.12"
+          - os: macos-15-intel
+            platform: macos-x86_64
+            python: "3.14"
+          - os: macos-15
+            platform: macos-arm64
+            python: "3.12"
+          - os: macos-15
+            platform: macos-arm64
+            python: "3.14"
+          - os: windows-latest
+            platform: windows
+            python: "3.12"
+          - os: windows-latest
+            platform: windows
+            python: "3.14"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: wheels-${{ matrix.platform }}
+          path: wheelhouse
+      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        with:
+          build: false
+          output-directory: wheelhouse
+          import-modules: >-
+            compas_occt,
+            compas_occt._occt,
+            compas_occt.plugins.brep,
+            compas_occt.plugins.curves,
+            compas_occt.plugins.intersections,
+            compas_occt.plugins.surfaces
+      - name: Verify installed wheel type contract
+        shell: bash
+        run: |
+          typing_dir="$RUNNER_TEMP/compas-occt-wheel-types-${{ matrix.python }}"
+          type_venv="$RUNNER_TEMP/compas-occt-wheel-venv-${{ matrix.python }}"
+          python -m venv "$type_venv"
+          if [[ "$RUNNER_OS" == "Windows" ]]; then
+            type_python="$type_venv/Scripts/python.exe"
+          else
+            type_python="$type_venv/bin/python"
+          fi
+          "$type_python" -m pip install "pyright==1.1.414" wheelhouse/*.whl
+          type_site=$("$type_python" -c 'import site; print(site.getsitepackages()[0])')
+          mkdir -p "$typing_dir"
+          cp tests/typing/*.py "$typing_dir/"
+          cd "$typing_dir"
+          PYTHONPATH="$type_site" "$type_python" -m pyright --pythonpath "$type_python" .
+
+  sdist:
+    needs: quality
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
-      - name: Build SDist
-        run: pipx run build --sdist
-      - uses: actions/upload-artifact@v4
+          persist-credentials: false
+      - name: Install OCCT system prerequisites
+        run: sudo apt-get update && sudo apt-get install -y libgl-dev libx11-dev libxext-dev libxmu-dev libxi-dev
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        with:
+          sdist: true
+          wheel: false
+          skip-install: true
+      - name: Build a wheel from the source distribution
+        run: python -m pip wheel --no-deps dist/*.tar.gz --wheel-dir sdist-wheelhouse
+      - name: Verify the source-built wheel
+        run: python .github/scripts/verify_native_wheel.py sdist-wheelhouse/*.whl
+      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        with:
+          build: false
+          output-directory: sdist-wheelhouse
+          import-modules: >-
+            compas_occt,
+            compas_occt._occt
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: sdist
           path: dist/*.tar.gz
+          if-no-files-found: error

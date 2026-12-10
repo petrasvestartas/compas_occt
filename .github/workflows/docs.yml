@@ -1,36 +1,54 @@
 name: docs
+
 on:
+  pull_request:
+    branches: [main]
+    paths: ["docs/**", "mkdocs.yml", "pyproject.toml", "uv.lock", "src/**/*.py"]
   push:
-    branches:
-      - main
+    branches: [main]
+  workflow_dispatch:
+
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: docs-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  deploy:
+  # mkdocstrings reads the API statically from src/, so the documentation does not need the
+  # compiled OCCT extension: the docs environment is prepared without building the project.
+  build:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Configure Git Credentials
-        run: |
-          git config user.name github-actions[bot]
-          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      - run: echo "cache_id=$(date --utc '+%V')" >> $GITHUB_ENV
-      - uses: actions/cache@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          key: mkdocs-material-${{ env.cache_id }}
-          path: ~/.cache
-          restore-keys: |
-            mkdocs-material-
-      # mkdocstrings reads the API from the source in src/ (allow_inspection: false), so the
-      # docs do NOT need the compiled OCCT extension built -- just the mkdocs tooling.
-      - run: pip install compas mkdocs-material "mkdocstrings[python]" markdown-callouts mike
-      # Deploy versioned docs with mike so the site is served under /latest/ (matching the
-      # `extra.version.provider: mike` config in mkdocs.yml and the compas.dev convention),
-      # with the root redirecting there. Plain `mkdocs gh-deploy` published a FLAT site at the
-      # root with no /latest/ path -- which is why /latest/ returned 404.
-      - run: git fetch origin gh-pages --depth=1 || true
-      - run: mike deploy --push --update-aliases latest
-      - run: mike set-default --push latest
+          persist-credentials: false
+      - run: python -m pip install --upgrade "pip>=25.1" && python -m pip install --group docs
+      - uses: compas-dev/compas-actions/docs@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        with:
+          setup-project: false
+          strict: true
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: "3.12"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python -m pip install --upgrade "pip>=25.1" && python -m pip install --group docs
+      - uses: compas-dev/compas-actions/docs@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        with:
+          setup-project: false
+          deploy: true
+          github-token: ${{ github.token }}

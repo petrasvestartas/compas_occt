@@ -6,10 +6,12 @@ from compas.colors import Color
 from compas.geometry import Line
 from compas.geometry import NurbsSurface
 from compas.geometry import Point
+from compas.geometry import Pointcloud
 from compas.geometry import Polyline
 from compas.geometry import Rotation
 from compas.geometry import Vector
 from compas.geometry import centroid_points_xy
+from compas.geometry import intersection_line_surface
 from compas.itertools import flatten
 
 points = [
@@ -38,9 +40,9 @@ for i in range(30):
 
 intersections = []
 for line in lines:
-    x = surface.intersections_with_line(line)
-    if x:
-        intersections.append(x[0])
+    result = intersection_line_surface(line, surface)
+    if result:
+        intersections.append(result[0])
 
 # ==============================================================================
 # Visualisation
@@ -49,28 +51,32 @@ for line in lines:
 viewer = Viewer(rendermode="ghosted")
 
 viewer.scene.add(surface)
-viewer.scene.add(intersections, pointsize=10, pointcolor=Color.blue())
+viewer.scene.add(Pointcloud(intersections), pointsize=10, pointcolor=Color.blue())
 for x in intersections:
     viewer.scene.add(Line(base, base + (x - base).scaled(1.2)), linewidth=1, linecolor=Color.blue())
 
 # control polygon
 
-points = list(surface.points)
-viewer.scene.add([Polyline(row) for row in points], linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
-viewer.scene.add([Polyline(col) for col in zip(*points)], linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
-viewer.scene.add(points, pointsize=10)
+points = surface.control_points
+for row in points:
+    viewer.scene.add(Polyline(row), linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
+for col in zip(*points):
+    viewer.scene.add(Polyline(col), linewidth=1, linecolor=Color(0.3, 0.3, 0.3))
+viewer.scene.add(Pointcloud(list(flatten(points))), pointsize=10)
 
 # isocurves
 
 u_curves = []
-for u in surface.space_u(7):  # type: ignore
+for u in surface.space_u(7):
     u_curves.append(surface.isocurve_u(u).to_polyline())
 
 v_curves = []
-for v in surface.space_v(7):  # type: ignore
+for v in surface.space_v(7):
     v_curves.append(surface.isocurve_v(v).to_polyline())
 
-viewer.scene.add(u_curves, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
-viewer.scene.add(v_curves, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
+for curve in u_curves:
+    viewer.scene.add(curve, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
+for curve in v_curves:
+    viewer.scene.add(curve, linecolor=Color(0.8, 0.8, 0.8), linewidth=3)
 
 viewer.show()

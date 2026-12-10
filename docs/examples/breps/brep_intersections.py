@@ -1,6 +1,6 @@
-# type: ignore
 from compas_viewer import Viewer
 
+from compas.geometry import Brep
 from compas.geometry import NurbsSurface
 from compas.geometry import Point
 from compas.geometry import Sphere
@@ -28,7 +28,8 @@ for edge in x.edges:
 # =============================================================================
 
 viewer = Viewer()
-viewer.scene.add(surface, linewidth=2, show_points=False, opacity=0.5)
-viewer.scene.add(sphere, linewidth=2, show_points=False, opacity=0.5)
-viewer.scene.add(curves, linewidth=2)
+viewer.scene.add(Brep.from_native(surface.native_brep), linewidth=2, show_points=False, opacity=0.5)
+viewer.scene.add(Brep.from_native(sphere.native_brep), linewidth=2, show_points=False, opacity=0.5)
+for curve in curves:
+    viewer.scene.add(curve, linewidth=2)
 viewer.show()

@@ -1,3 +1,8 @@
+from os import PathLike
+from typing import Self
+from typing import cast
+
+from compas.data import Data
 from compas.geometry import Curve
 from compas.geometry import Frame
 from compas.geometry import Point
@@ -40,7 +45,7 @@ class OCCCurve2d(Curve):
         self._dimension = 2
         self._native_curve = native_curve
 
-    def __eq__(self, other: "OCCCurve2d") -> bool:
+    def __eq__(self, other: object) -> bool:
         raise NotImplementedError
 
     # ==============================================================================
@@ -100,9 +105,20 @@ class OCCCurve2d(Curve):
     # ==============================================================================
 
     @classmethod
-    def from_native(cls, native_curve) -> "OCCCurve2d":
-        """Construct a 2D curve from an existing OCC Geom2d curve handle."""
-        return cls(native_curve)
+    def from_native(cls, curve: object) -> "OCCCurve2d":
+        """Construct a 2D curve from an existing OCC Geom2d curve handle.
+
+        Parameters
+        ----------
+        curve
+            An OCC `Geom2dCurve` handle.
+
+        Returns
+        -------
+        OCCCurve2d
+
+        """
+        return cls(curve)
 
     @classmethod
     def from_occ(cls, native_curve) -> "OCCCurve2d":
@@ -118,46 +134,97 @@ class OCCCurve2d(Curve):
     # Conversions
     # ==============================================================================
 
-    def to_step(self, filepath: str, schema: str = "AP203") -> None:
+    def to_step(self, filepath: str | PathLike[str], schema: str = "AP203") -> None:
         """Write the curve geometry to a STP file."""
         from compas_occt import _occt as _io
 
         _io.edge_to_step(self.occ_edge, str(filepath), schema)
 
-    def to_polyline(self, n: int = 100) -> Polyline:
-        """Convert the curve to a polyline."""
-        return Polyline(self.to_points(n=n))
+    def to_polyline(self, n: int = 128, domain: tuple[float, float] | None = None) -> Polyline:
+        """Convert the curve to a polyline.
+
+        Parameters
+        ----------
+        n
+            The number of polyline segments.
+        domain
+            The subset of the curve domain to discretize.
+
+        Returns
+        -------
+        Polyline
+
+        """
+        return Polyline(self.to_points(n=n + 1, domain=domain))
 
     # ==============================================================================
     # Methods
     # ==============================================================================
 
-    def copy(self) -> "OCCCurve2d":
-        """Make an independent copy of the current curve."""
-        cls = type(self)
-        return cls(_curves.curve2d_copy(self._native_curve))
+    def copy(self, cls: type[Data] | None = None, copy_guid: bool = False) -> Self:
+        """Make an independent copy of the current curve.
 
-    def point_at(self, t: float) -> Point:
+        Parameters
+        ----------
+        cls
+            The type of the copy. Defaults to the type of this curve.
+        copy_guid
+            If True, the copy has the same guid as this curve.
+
+        Returns
+        -------
+        OCCCurve2d
+
+        """
+        cls = cast(type[Self], cls or type(self))
+        copy = cls(_curves.curve2d_copy(self._native_curve), name=self.name)
+        if copy_guid:
+            copy._guid = self.guid
+        return copy
+
+    def point_at(self, t: float, world: bool = True) -> Point:
         """Compute the point at a curve parameter.
 
+        Parameters
+        ----------
+        t
+            The curve parameter.
+        world
+            If `True`, return the point in world coordinates.
+            If `False`, return it in coordinates relative to the curve frame.
+
         Raises
         ------
         ValueError
             If the parameter is not in the curve domain.
 
         """
-        return point2d_to_compas(_curves.curve2d_point_at(self._native_curve, t))
+        point = point2d_to_compas(_curves.curve2d_point_at(self._native_curve, t))
+        if not world:
+            point.transform(self.transformation.inverse())
+        return point
 
-    def tangent_at(self, t: float) -> Vector:
+    def tangent_at(self, t: float, world: bool = True) -> Vector:
         """Compute the tangent vector at a curve parameter.
 
+        Parameters
+        ----------
+        t
+            The curve parameter.
+        world
+            If `True`, return the tangent in world coordinates.
+            If `False`, return it in coordinates relative to the curve frame.
+
         Raises
         ------
         ValueError
             If the parameter is not in the curve domain.
 
         """
-        return vector2d_to_compas(_curves.curve2d_tangent_at(self._native_curve, t))
+        tangent = vector2d_to_compas(_curves.curve2d_tangent_at(self._native_curve, t))
+        if not world:
+            tangent.transform(self.transformation.inverse())
+        return tangent
 
     def curvature_at(self, t: float) -> Vector:
         """Compute the curvature vector at a curve parameter.

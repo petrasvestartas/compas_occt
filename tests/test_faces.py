@@ -61,7 +61,7 @@ def test_warped_ngon_is_not_flattened():
 def test_solid_from_planar_polygons_is_exact_and_planar():
     """The whole point: a box built from its own polygons is a box."""
     box = Box(2)
-    brep = OCCBrep.from_polygons(box.polygons, solid=True)
+    brep = OCCBrep.from_polygons(box.to_polygonal_surface().polygons, solid=True)
 
     assert brep.is_solid
     assert len(brep.faces) == 6

@@ -199,6 +199,8 @@ nav:
           - OCCBrepFace: api/compas_occt.brep.OCCBrepFace.md
           - OCCBrep: api/compas_occt.brep.OCCBrep.md
       - Conversions: api/compas_occt.conversions.md
+      - Files: api/compas_occt.files.md
+      - Intersections: api/compas_occt.intersections.md
   - Other:
       - License: license.md
       - Acknowledgements: acknowledgements.md

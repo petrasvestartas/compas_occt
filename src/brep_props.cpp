@@ -15,6 +15,10 @@
 #include <Bnd_OBB.hxx>
 #include <BRepBndLib.hxx>
 #include <BRepAlgo.hxx>
+#include <BRepCheck_Analyzer.hxx>
+#include <BRep_Tool.hxx>
+
+#include <algorithm>
 
 static double brep_area(const Shape& s) {
     GProp_GProps props;
@@ -75,7 +79,21 @@ static bool brep_is_infinite(const Shape& s) { return s.shape.Infinite(); }
 static bool brep_is_convex(const Shape& s) { return s.shape.Convex(); }
 static bool brep_is_orientable(const Shape& s) { return s.shape.Orientable(); }
 
+// The exact BRepCheck analysis (geometric checks, no parallelism, exact).
+static bool shape_check(const Shape& s) {
+    if (s.shape.IsNull()) return false;
+    return BRepCheck_Analyzer(s.shape, Standard_True, Standard_False, Standard_True).IsValid();
+}
+
+static double shape_max_tolerance(const Shape& s) {
+    double t = 0.0;
+    for (TopAbs_ShapeEnum k : {TopAbs_VERTEX, TopAbs_EDGE, TopAbs_FACE}) t = std::max(t, BRep_Tool::MaxTolerance(s.shape, k));
+    return t;
+}
+
 void register_props(nb::module_& m) {
+    m.def("shape_check", &shape_check, nb::call_guard<nb::gil_scoped_release>());
+    m.def("shape_max_tolerance", &shape_max_tolerance);
     m.def("area", &brep_area);
     m.def("volume", &brep_volume);
     m.def("centroid", &brep_centroid);

@@ -1,5 +1,6 @@
 from compas_viewer import Viewer
 
+from compas.geometry import Brep
 from compas.geometry import Circle
 from compas.geometry import Frame
 from compas.tolerance import TOL
@@ -28,10 +29,10 @@ curves = [
     OCCNurbsCurve.from_circle(c4),
 ]
 
-brep = OCCBrep.from_loft(curves)  # type: ignore
+brep = OCCBrep.from_loft(curves)
 
 TOL.lineardeflection = 1
 
 viewer = Viewer()
-viewer.scene.add(brep, linewidth=2)
+viewer.scene.add(Brep.from_native(brep.native_brep), linewidth=2)
 viewer.show()

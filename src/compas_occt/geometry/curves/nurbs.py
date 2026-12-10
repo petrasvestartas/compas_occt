@@ -1,14 +1,16 @@
 from copy import deepcopy
 from math import sqrt
 from typing import Optional
+from typing import Self
 from typing import Union
+from typing import cast
 
+from compas.data import Data
 from compas.geometry import Arc
 from compas.geometry import Circle
 from compas.geometry import Ellipse
 from compas.geometry import Frame
 from compas.geometry import Line
-from compas.geometry import NurbsCurve
 from compas.geometry import Point
 from compas_occt import _occt as _curves
 from compas_occt.conversions import array1_from_floats1
@@ -37,8 +39,11 @@ def native_curve_from_parameters(
     )
 
 
-class OCCNurbsCurve(OCCCurve, NurbsCurve):
-    """Class representing a NURBS curve based on the BSplineCurve of the OCC geometry kernel.
+class OCCNurbsCurve(OCCCurve):
+    """OCC-native NURBS curve adapter.
+
+    This class exposes OCC behavior directly for standalone use. The COMPAS
+    plugin layer wraps its native curve in `compas.geometry.NurbsCurve`.
 
     Parameters
     ----------
@@ -268,9 +273,20 @@ class OCCNurbsCurve(OCCCurve, NurbsCurve):
         )
 
     @classmethod
-    def from_native(cls, native_curve) -> "OCCNurbsCurve":
-        """Construct a NURBS curve from an existing OCC BSplineCurve handle."""
-        return cls(native_curve)
+    def from_native(cls, curve: object) -> "OCCNurbsCurve":
+        """Construct a NURBS curve from an existing OCC BSplineCurve handle.
+
+        Parameters
+        ----------
+        curve
+            An OCC `GeomCurve` handle wrapping a `Geom_BSplineCurve`.
+
+        Returns
+        -------
+        OCCNurbsCurve
+
+        """
+        return cls(curve)
 
     @classmethod
     def from_parameters(
@@ -294,8 +310,23 @@ class OCCNurbsCurve(OCCCurve, NurbsCurve):
         return cls.from_native(native_curve)
 
     @classmethod
-    def from_points(cls, points: list[Point], degree: int = 3) -> "OCCNurbsCurve":
-        """Construct a NURBS curve from control points."""
+    def from_points(cls, points: list[Point], degree: int = 3, is_periodic: bool = False) -> "OCCNurbsCurve":
+        """Construct a NURBS curve from control points.
+
+        Parameters
+        ----------
+        points
+            The control points of the curve.
+        degree
+            The degree of the curve.
+        is_periodic
+            Whether the curve is periodic.
+
+        Returns
+        -------
+        OCCNurbsCurve
+
+        """
         p = len(points)
         weights = [1.0] * p
         degree = degree if p > degree else p - 1
@@ -306,7 +337,6 @@ class OCCNurbsCurve(OCCCurve, NurbsCurve):
         for _ in range(x):
             multiplicities.append(1)
         multiplicities.append(order)
-        is_periodic = False
         native_curve = native_curve_from_parameters(
             points,
             weights,
@@ -321,10 +351,27 @@ class OCCNurbsCurve(OCCCurve, NurbsCurve):
     # Methods
     # ==============================================================================
 
-    def copy(self) -> "OCCNurbsCurve":
-        """Make an independent copy of the current curve."""
-        cls = type(self)
-        return cls.__from_data__(deepcopy(self.__data__))
+    def copy(self, cls: type[Data] | None = None, copy_guid: bool = False) -> Self:
+        """Make an independent copy of the current curve.
+
+        Parameters
+        ----------
+        cls
+            The type of the copy. Defaults to the type of this curve.
+        copy_guid
+            If True, the copy has the same guid as this curve.
+
+        Returns
+        -------
+        OCCNurbsCurve
+
+        """
+        cls = cast(type[OCCNurbsCurve], cls or type(self))
+        copy = cls.__from_data__(deepcopy(self.__data__))
+        copy.name = self.name
+        if copy_guid:
+            copy._guid = self.guid
+        return cast(Self, copy)
 
     def segment(self, u: float, v: float, precision: float = 1e-3) -> None:
         """Modify this curve by segmenting it between the parameters u and v."""

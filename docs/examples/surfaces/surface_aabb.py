@@ -5,9 +5,11 @@ from compas_viewer import Viewer
 from compas.colors import Color
 from compas.geometry import NurbsSurface
 from compas.geometry import Point
+from compas.geometry import Pointcloud
 from compas.geometry import Polyline
 from compas.geometry import Rotation
 from compas.geometry import Translation
+from compas.itertools import flatten
 
 points = [
     [Point(0, 0, 0), Point(1, 0, 0), Point(2, 0, 0), Point(3, 0, 0), Point(4, 0, 0)],
@@ -27,7 +29,7 @@ surface.transform(R * T)
 # AABB
 # ==============================================================================
 
-box = surface.aabb()
+box = surface.aabb
 
 # ==============================================================================
 # Visualisation
@@ -35,21 +37,12 @@ box = surface.aabb()
 
 viewer = Viewer()
 
-points = list(surface.points)
-u_direction = [Polyline(row) for row in points]
-v_direction = [Polyline(col) for col in zip(*points)]
-
-viewer.scene.add(
-    u_direction,
-    linewidth=2,
-    linecolor=Color.red(),
-)
-viewer.scene.add(
-    v_direction,
-    linewidth=2,
-    linecolor=Color.green(),
-)
-viewer.scene.add(points, pointsize=20)
+points = surface.control_points
+for row in points:
+    viewer.scene.add(Polyline(row), linewidth=2, linecolor=Color.red())
+for col in zip(*points):
+    viewer.scene.add(Polyline(col), linewidth=2, linecolor=Color.green())
+viewer.scene.add(Pointcloud(list(flatten(points))), pointsize=20)
 
 
 viewer.scene.add(surface, show_lines=False)

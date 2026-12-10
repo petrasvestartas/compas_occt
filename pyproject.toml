@@ -12,10 +12,10 @@ build-backend = "scikit_build_core.build"
 name = "compas_occt"
 description = "Nanobind wrapper for OCCT"
 readme = "README.md"
-requires-python = ">=3.9"
+requires-python = ">=3.12"
 dependencies = [
     "numpy>=1.21.0",
-    "compas>=2.4",
+    "compas>=3.0.0,<4",
 ]
 authors = [
     { name = "Petras Vestartas", email = "petrasvestartas@gmail.com" },
@@ -28,43 +28,72 @@ classifiers = [
     "Operating System :: Microsoft :: Windows",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.9",
-    "Programming Language :: Python :: 3.10",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Programming Language :: C++",
     "License :: OSI Approved :: MIT License"
 ]
 version = "0.1.20"
 
-[project.optional-dependencies]
-dev = [
-    "pytest >=7",
-    "ruff",
-    "build",
-]
-docs = [
-    "markdown-callouts >=0.4",
-    "markdown-exec >=1.8",
-    "mike",
-    "mkdocs >=1.6",
-    "mkdocs-autorefs >=1.4",
-    "mkdocs-coverage >=1.0",
-    "mkdocs-git-revision-date-localized-plugin >=1.2",
-    "mkdocs-llmstxt >=0.2",
-    "mkdocs-material >=9.5",
-    "mkdocs-minify-plugin >=0.8",
-    "mkdocs-redirects >=1.2",
-    "mkdocs-section-index >=0.3",
-    "mkdocstrings[python]",
-    "pydantic >=2.10",
-    "tomli >=2.0; python_version < '3.11'",
-]
+[project.entry-points."compas.plugins"]
+compas_occt_brep = "compas_occt.plugins.brep"
+compas_occt_curves = "compas_occt.plugins.curves"
+compas_occt_intersections = "compas_occt.plugins.intersections"
+compas_occt_surfaces = "compas_occt.plugins.surfaces"
 
 [project.urls]
-Homepage = "https://github.com//compas_occt"
-Repository = "https://github.com//compas_occt"
-Issues = "https://github.com//compas_occt/issues"
+Homepage = "https://petrasvestartas.github.io/compas_occt"
+Repository = "https://github.com/petrasvestartas/compas_occt"
+Issues = "https://github.com/petrasvestartas/compas_occt/issues"
+
+# ============================================================================
+# PEP 735 dependency groups (uv)
+# ============================================================================
+
+[dependency-groups]
+dev = [
+    "build>=1.2",
+    "bump-my-version>=1.2",
+    "cibuildwheel>=2.23",
+    "cmake>=3.15",
+    "compas-invocations2>=0.1",
+    "invoke>=2.2",
+    "nanobind>=2.12",
+    "ninja>=1.11",
+    "pyright==1.1.414",
+    "pytest>=7",
+    "pytest-cov>=4",
+    "ruff>=0.14",
+    "scikit-build-core>=0.10",
+    "twine>=6",
+]
+docs = [
+    "compas>=3.0.0,<4",
+    "markdown-callouts>=0.4",
+    "markdown-exec>=1.8",
+    "mike>=2",
+    "mkdocs>=1.6",
+    "mkdocs-autorefs>=1.4",
+    "mkdocs-coverage>=1.0",
+    "mkdocs-git-revision-date-localized-plugin>=1.2",
+    "mkdocs-llmstxt>=0.2",
+    "mkdocs-material>=9.5",
+    "mkdocs-minify-plugin>=0.8",
+    "mkdocs-redirects>=1.2",
+    "mkdocs-section-index>=0.3",
+    "mkdocstrings[python]>=0.30",
+    "pydantic>=2.10",
+    "ruff>=0.14",
+]
+viz = ["compas-viewer>=2"]
+
+[tool.uv]
+# compas_viewer's COMPAS 3 candidate pins COMPAS by git commit; use the released COMPAS 3.
+override-dependencies = ["compas>=3.0.0,<4"]
+
+[tool.uv.sources]
+compas-viewer = { git = "https://github.com/compas-dev/compas_viewer.git", rev = "28938a66b6e4e267e117ec1e78738456ad8ab1ad" }
 
 # ============================================================================
 # pytest configuration
@@ -88,7 +117,6 @@ norecursedirs = [
 addopts = [
     "-ra",
     "--strict-markers",
-    "--doctest-glob=*.rst",
     "--tb=short",
     "--import-mode=importlib"
 ]
@@ -125,7 +153,7 @@ CMAKE_POLICY_DEFAULT_CMP0135 = "NEW"
 build-verbosity = 3
 # typing-extensions is pinned >=4.14.1 to satisfy pydantic (pulled in transitively); without it
 # the test env resolves an older 4.12.x and pip emits a dependency-conflict warning.
-test-requires = ["numpy", "compas", "pytest", "build", "typing-extensions>=4.14.1"]
+test-requires = ["numpy>=1.26", "compas>=3.0,<4", "pytest", "build", "typing-extensions>=4.14.1"]
 test-command = "pip list && pytest {project}/tests"
 build-frontend = "pip"
 # manylinux_2_28 (AlmaLinux 8), matching compas_cgal. The test step installs `compas`, which
@@ -148,7 +176,7 @@ macos.environment.MACOSX_DEPLOYMENT_TARGET = "11.00"
 # Pre-installation dependencies for wheel building. Only the build toolchain is needed here:
 # No before-build step: every build dependency (scikit-build-core, nanobind, cmake, ninja)
 # comes from [build-system].requires, which is the only place scikit-build-core can actually
-# see them. We deliberately do NOT install requirements-dev.txt either -- it is dev-only
+# see them. We deliberately do NOT sync the uv `dev` group either -- it is dev-only
 # tooling (lint/release/test helpers), none of which is needed to build the wheel (test deps
 # are declared separately in test-requires).
 
@@ -167,13 +195,12 @@ before-all = "yum install -y libX11-devel libXext-devel libXmu-devel libXi-devel
 # code style configuration
 # ============================================================================
 
-[tool.black]
-line-length = 179
-
 [tool.ruff]
 line-length = 179
 indent-width = 4
-target-version = "py39"
+target-version = "py312"
+# Ruff rewrites MkDocs `---8<---` snippet directives as Python operators.
+extend-exclude = ["docs/examples/**/*.md", "docs/tutorial.md", "external", "build"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I"]
@@ -210,6 +237,19 @@ commit = true
 tag = true
 
 [[tool.bumpversion.files]]
+filename = "pyproject.toml"
+search = '^version = "{current_version}"'
+replace = 'version = "{new_version}"'
+regex = true
+
+[[tool.bumpversion.files]]
+filename = "uv.lock"
+search = """name = "compas-occt"
+version = "{current_version}""""
+replace = """name = "compas-occt"
+version = "{new_version}""""
+
+[[tool.bumpversion.files]]
 filename = "src/compas_occt/__init__.py"
 search = "{current_version}"
 replace = "{new_version}"
@@ -218,3 +258,13 @@ replace = "{new_version}"
 filename = "CHANGELOG.md"
 search = "Unreleased"
 replace = "[{new_version}] {now:%Y-%m-%d}"
+
+# ============================================================================
+# pyright
+# ============================================================================
+
+[tool.pyright]
+include = ["src/compas_occt", "tests/typing"]
+exclude = ["build", "dist", "external"]
+pythonVersion = "3.12"
+reportMissingModuleSource = false

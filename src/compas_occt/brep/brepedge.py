@@ -1,16 +1,20 @@
+from typing import Literal
 from typing import Optional
+from typing import cast
 
+import compas.geometry
 from compas.geometry import Bezier
 from compas.geometry import BrepEdge
+from compas.geometry import BrepVertex
 from compas.geometry import Circle
 from compas.geometry import Ellipse
 from compas.geometry import Hyperbola
 from compas.geometry import Line
+from compas.geometry import LineCurve
 from compas.geometry import NurbsCurve
 from compas.geometry import Parabola
 from compas.geometry import Point
 from compas_occt import _occt as _brep
-from compas_occt.brep import OCCBrepVertex
 from compas_occt.conversions import bezier_to_compas
 from compas_occt.conversions import bspline_to_compas
 from compas_occt.conversions import circle_to_compas
@@ -23,6 +27,12 @@ from compas_occt.conversions import point_to_occ
 from compas_occt.geometry import OCCCurve
 from compas_occt.geometry import OCCCurve2d
 from compas_occt.geometry import OCCSurface
+
+from ._element_attributes import _ElementAttributes
+from .brepvertex import OCCBrepVertex
+
+# TopAbs_Orientation code of a reversed shape.
+_REVERSED = 1
 
 
 class CurveType:
@@ -84,15 +94,18 @@ class OCCBrepEdge(BrepEdge):
     def __from_data__(cls, data: dict) -> "OCCBrepEdge":
         raise NotImplementedError
 
-    def __init__(self, occ_edge) -> None:
+    def __init__(self, occ_edge, *, _attributes: Optional[_ElementAttributes] = None) -> None:
         super().__init__()
         self._occ_edge = occ_edge
         self.is_2d = False
+        self._attributes_owner = _attributes
+        if _attributes is not None:
+            _attributes.bind(self, occ_edge)
 
-    def __eq__(self, other: "OCCBrepEdge") -> bool:
+    def __eq__(self, other: object) -> bool:
         return self.is_equal(other)
 
-    def is_same(self, other: "OCCBrepEdge") -> bool:
+    def is_same(self, other: object) -> bool:
         """Check if this edge is the same as another edge.
 
         Two edges are the same if they have the same location.
@@ -112,7 +125,7 @@ class OCCBrepEdge(BrepEdge):
             return False
         return _brep.shape_is_same(self.occ_edge, other.occ_edge)
 
-    def is_equal(self, other: "OCCBrepEdge") -> bool:
+    def is_equal(self, other: object) -> bool:
         """Check if this edge is equal to another edge.
 
         Two edges are equal if they have the same location and orientation.
@@ -149,13 +162,17 @@ class OCCBrepEdge(BrepEdge):
         self._occ_edge = edge
 
     @property
-    def orientation(self):
-        return _brep.shape_orientation(self.occ_edge)
+    def native_edge(self):
+        return self._occ_edge
+
+    @property
+    def orientation(self) -> Literal[0, 1, 2, 3]:
+        return cast(Literal[0, 1, 2, 3], _brep.shape_orientation(self.occ_edge))
 
     @property
     def curve(self):
         if self.is_line:
-            return self.to_line()
+            return LineCurve.from_line(self.to_line())
         if self.is_circle:
             return self.to_circle()
         if self.is_ellipse:
@@ -175,8 +192,8 @@ class OCCBrepEdge(BrepEdge):
     # ==============================================================================
 
     @property
-    def type(self) -> int:
-        return _brep.edge_type(self.occ_edge)
+    def type(self) -> Literal[0, 1, 2, 3, 4, 5, 6, 7, 8]:
+        return cast(Literal[0, 1, 2, 3, 4, 5, 6, 7, 8], _brep.edge_type(self.occ_edge))
 
     @property
     def is_curve2d(self) -> bool:
@@ -219,16 +236,26 @@ class OCCBrepEdge(BrepEdge):
         return _brep.is_valid(self.occ_edge)
 
     @property
-    def vertices(self) -> list[OCCBrepVertex]:
-        return [OCCBrepVertex(vertex) for vertex in _brep.shape_explore(self.occ_edge, 7)]
+    def vertices(self) -> list[BrepVertex]:
+        return [OCCBrepVertex(vertex, _attributes=self._attributes_owner) for vertex in _brep.shape_explore(self.occ_edge, 7)]
 
     @property
     def first_vertex(self) -> OCCBrepVertex:
-        return OCCBrepVertex(_brep.edge_first_vertex(self.occ_edge))
+        # Like ``TopExp::FirstVertex(edge, CumOri=true)``: the start of the oriented edge.
+        if _brep.shape_orientation(self.occ_edge) == _REVERSED:
+            vertex = _brep.edge_last_vertex(self.occ_edge)
+        else:
+            vertex = _brep.edge_first_vertex(self.occ_edge)
+        return OCCBrepVertex(vertex, _attributes=self._attributes_owner)
 
     @property
     def last_vertex(self) -> OCCBrepVertex:
-        return OCCBrepVertex(_brep.edge_last_vertex(self.occ_edge))
+        # Like ``TopExp::LastVertex(edge, CumOri=true)``: the end of the oriented edge.
+        if _brep.shape_orientation(self.occ_edge) == _REVERSED:
+            vertex = _brep.edge_first_vertex(self.occ_edge)
+        else:
+            vertex = _brep.edge_last_vertex(self.occ_edge)
+        return OCCBrepVertex(vertex, _attributes=self._attributes_owner)
 
     @property
     def length(self) -> float:
@@ -362,7 +389,7 @@ class OCCBrepEdge(BrepEdge):
     @classmethod
     def from_curve(
         cls,
-        curve: OCCCurve,
+        curve: compas.geometry.Curve,
         params: Optional[tuple[float, float]] = None,
         points: Optional[tuple[Point, Point]] = None,
         vertices: Optional[tuple[OCCBrepVertex, OCCBrepVertex]] = None,
@@ -388,13 +415,16 @@ class OCCBrepEdge(BrepEdge):
         """
         points_data = (point_to_occ(points[0]), point_to_occ(points[1])) if points else None
         vertices_data = (vertices[0].occ_vertex, vertices[1].occ_vertex) if vertices else None
-        return cls(_brep.make_edge_curve(curve.occ_curve, params=params, points=points_data, vertices=vertices_data))
+        native_curve = getattr(curve, "native_curve", None)
+        if native_curve is None:
+            raise TypeError("The curve should expose OCC geometry through native_curve.")
+        return cls(_brep.make_edge_curve(native_curve, params=params, points=points_data, vertices=vertices_data))
 
     @classmethod
     def from_curve_and_surface(
         cls,
-        curve: OCCCurve,
-        surface: OCCSurface,
+        curve: compas.geometry.Curve,
+        surface: compas.geometry.Surface,
         params: Optional[tuple[float, float]] = None,
         points: Optional[tuple[Point, Point]] = None,
         vertices: Optional[tuple[OCCBrepVertex, OCCBrepVertex]] = None,
@@ -422,6 +452,18 @@ class OCCBrepEdge(BrepEdge):
             The constructed edge.
 
         """
+        if not isinstance(curve, OCCCurve):
+            native_curve = getattr(curve, "native_curve", None)
+            if native_curve is None:
+                raise TypeError("The curve should expose OCC geometry through native_curve.")
+            curve = OCCCurve.from_native(native_curve)
+
+        if not isinstance(surface, OCCSurface):
+            native_surface = getattr(surface, "native_surface", None)
+            if native_surface is None:
+                raise TypeError("The surface should expose OCC geometry through native_surface.")
+            surface = OCCSurface.from_native(native_surface)
+
         curve2d = curve.projected(surface).embedded(surface)
         return cls.from_curve2d_and_surface(curve2d, surface, params=params, points=points, vertices=vertices)
 
@@ -457,15 +499,15 @@ class OCCBrepEdge(BrepEdge):
         """
         points_data = (point_to_occ(points[0]), point_to_occ(points[1])) if points else None
         vertices_data = (vertices[0].occ_vertex, vertices[1].occ_vertex) if vertices else None
-        return cls(
-            _brep.make_edge_curve2d_surface(
-                curve2d.occ_curve,
-                surface.occ_surface,
-                params=params,
-                points=points_data,
-                vertices=vertices_data,
-            )
+        edge = _brep.make_edge_curve2d_surface(
+            curve2d.occ_curve,
+            surface.occ_surface,
+            params=params,
+            points=points_data,
+            vertices=vertices_data,
         )
+        # Complete the edge with its 3D curve (BRepLib::BuildCurves3d + SameParameter).
+        return cls(_brep.edge_build_curves3d(edge))
 
     # ==============================================================================
     # Conversions

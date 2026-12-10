@@ -27,6 +27,12 @@
 #include <IFSelect_ReturnStatus.hxx>
 #include <OSD.hxx>
 #include <Standard_Failure.hxx>
+#include <APIHeaderSection_MakeHeader.hxx>
+#include <HeaderSection_FileName.hxx>
+#include <HeaderSection_FileSchema.hxx>
+#include <HeaderSection_FileDescription.hxx>
+#include <StepData_StepModel.hxx>
+#include <TCollection_HAsciiString.hxx>
 // XDE / XCAF: STEP with names + named-data attributes (cf. OCCT PR #634)
 #include <TDocStd_Document.hxx>
 #include <XCAFApp_Application.hxx>
@@ -51,7 +57,55 @@ static Shape read_step(const std::string& filepath) {
     IFSelect_ReturnStatus status = reader.ReadFile(filepath.c_str());
     if (status != IFSelect_RetDone) throw std::runtime_error("Failed to read STEP file.");
     reader.TransferRoots();
-    return Shape(reader.OneShape());
+    TopoDS_Shape shape = reader.OneShape();
+    if (shape.IsNull()) throw std::runtime_error("The STEP file does not contain any transferable shape.");
+    return Shape(shape);
+}
+
+// One shape per transferred STEP root (an empty file gives an empty list).
+static std::vector<Shape> read_step_roots(const std::string& filepath) {
+    STEPControl_Controller::Init();
+    STEPControl_Reader reader;
+    if (reader.ReadFile(filepath.c_str()) != IFSelect_RetDone) throw std::runtime_error("Failed to read STEP file.");
+    std::vector<Shape> out;
+    for (int i = 1; i <= reader.NbRootsForTransfer(); ++i) {
+        int before = reader.NbShapes();
+        if (!reader.TransferRoot(i)) continue;
+        for (int j = before + 1; j <= reader.NbShapes(); ++j) {
+            TopoDS_Shape shape = reader.Shape(j);
+            if (!shape.IsNull()) out.emplace_back(shape);
+        }
+    }
+    return out;
+}
+
+// Several shapes as separate STEP roots, with an optional FILE_NAME/FILE_DESCRIPTION header.
+static void write_step_shapes(const std::vector<Shape>& shapes, const std::string& filepath, const std::string& unit,
+                              const std::string& name, const std::string& author,
+                              const std::string& organization, const std::string& description) {
+    STEPControl_Controller::Init();
+    try {
+        STEPControl_Writer writer;
+        Interface_Static::SetCVal("write.step.unit", unit.c_str());
+        if (!name.empty()) Interface_Static::SetCVal("write.step.product.name", name.c_str());
+        for (const auto& s : shapes)
+            if (writer.Transfer(s.shape, STEPControl_AsIs) != IFSelect_RetDone)
+                throw std::runtime_error("A geometry could not be transferred to the STEP document.");
+        if (!author.empty() || !organization.empty() || !description.empty()) {
+            opencascade::handle<StepData_StepModel> model = writer.Model();
+            model->ClearHeader();
+            APIHeaderSection_MakeHeader header;
+            if (!author.empty()) header.SetAuthorValue(1, new TCollection_HAsciiString(author.c_str()));
+            if (!organization.empty()) header.SetOrganizationValue(1, new TCollection_HAsciiString(organization.c_str()));
+            if (!description.empty()) header.SetDescriptionValue(1, new TCollection_HAsciiString(description.c_str()));
+            model->AddHeaderEntity(header.FnValue());
+            model->AddHeaderEntity(header.FsValue());
+            model->AddHeaderEntity(header.FdValue());
+        }
+        if (writer.Write(filepath.c_str()) != IFSelect_RetDone) throw std::runtime_error("Failed to write STEP file.");
+    } catch (const Standard_Failure& e) {
+        throw std::runtime_error(std::string("STEP write failed: ") + e.GetMessageString());
+    }
 }
 
 static void write_step(const Shape& s, const std::string& filepath, const std::string& unit,
@@ -195,7 +249,36 @@ static Shape read_iges(const std::string& filepath) {
     IFSelect_ReturnStatus status = reader.ReadFile(filepath.c_str());
     if (status != IFSelect_RetDone) throw std::runtime_error("Failed to read IGES file.");
     reader.TransferRoots();
-    return Shape(reader.OneShape());
+    TopoDS_Shape shape = reader.OneShape();
+    if (shape.IsNull()) throw std::runtime_error("The IGES file does not contain any transferable shape.");
+    return Shape(shape);
+}
+
+// One shape per transferred IGES root.
+static std::vector<Shape> read_iges_roots(const std::string& filepath) {
+    IGESControl_Controller::Init();
+    IGESControl_Reader reader;
+    if (reader.ReadFile(filepath.c_str()) != IFSelect_RetDone) throw std::runtime_error("Failed to read IGES file.");
+    std::vector<Shape> out;
+    for (int i = 1; i <= reader.NbRootsForTransfer(); ++i) {
+        int before = reader.NbShapes();
+        if (!reader.TransferOneRoot(i)) continue;
+        for (int j = before + 1; j <= reader.NbShapes(); ++j) {
+            TopoDS_Shape shape = reader.Shape(j);
+            if (!shape.IsNull()) out.emplace_back(shape);
+        }
+    }
+    return out;
+}
+
+// Several shapes in one IGES document; mode 0 = faces, 1 = BRep.
+static bool write_iges_shapes(const std::vector<Shape>& shapes, const std::string& filepath, const std::string& unit, int mode) {
+    IGESControl_Controller::Init();
+    IGESControl_Writer writer(unit.c_str(), mode);
+    for (const auto& s : shapes)
+        if (!writer.AddShape(s.shape)) throw std::runtime_error("A geometry could not be transferred to the IGES document.");
+    writer.ComputeModel();
+    return writer.Write(filepath.c_str());
 }
 
 static bool write_iges(const Shape& s, const std::string& filepath) {
@@ -223,13 +306,14 @@ static bool write_stl(const Shape& s, const std::string& filepath, double linear
 // ---------------------------------------------------------------------------
 
 static void write_brep(const Shape& s, const std::string& filepath) {
-    BRepTools::Write(s.shape, filepath.c_str());
+    if (!BRepTools::Write(s.shape, filepath.c_str())) throw std::runtime_error("Failed to write BREP file.");
 }
 
 static Shape read_brep(const std::string& filepath) {
     TopoDS_Shape shape;
     BRep_Builder builder;
-    BRepTools::Read(shape, filepath.c_str(), builder);
+    if (!BRepTools::Read(shape, filepath.c_str(), builder) || shape.IsNull())
+        throw std::runtime_error("Failed to read BREP file.");
     return Shape(shape);
 }
 
@@ -249,7 +333,12 @@ void register_io(nb::module_& m) {
     m.def("read_step_with_attributes", &read_step_with_attributes, "filepath"_a, gil());
     m.def("edge_to_step", &shape_to_step, "shape"_a, "filepath"_a, "schema"_a = "AP203", gil());
     m.def("face_to_step", &shape_to_step, "shape"_a, "filepath"_a, "schema"_a = "AP203", gil());
+    m.def("read_step_roots", &read_step_roots, "filepath"_a, gil());
+    m.def("write_step_shapes", &write_step_shapes, "shapes"_a, "filepath"_a, "unit"_a = "MM", "name"_a = "",
+          "author"_a = "", "organization"_a = "", "description"_a = "", gil());
     m.def("read_iges", &read_iges, gil());
+    m.def("read_iges_roots", &read_iges_roots, "filepath"_a, gil());
+    m.def("write_iges_shapes", &write_iges_shapes, "shapes"_a, "filepath"_a, "unit"_a = "MM", "mode"_a = 0, gil());
     m.def("write_iges", &write_iges, gil());
     m.def("write_stl", &write_stl, "shape"_a, "filepath"_a, "linear_deflection"_a = 1e-3, "angular_deflection"_a = 0.5, gil());
     m.def("write_brep", &write_brep, gil());

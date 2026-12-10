@@ -32,7 +32,15 @@ static std::vector<Shape> shape_explore(const Shape& s, int topabs) {
     return out;
 }
 
-static int shape_type(const Shape& s) { return static_cast<int>(s.shape.ShapeType()); }
+static int shape_type(const Shape& s) {
+    // ShapeType() dereferences the TShape: a null shape would crash the interpreter.
+    if (s.shape.IsNull()) throw std::invalid_argument("The shape is null.");
+    return static_cast<int>(s.shape.ShapeType());
+}
+static bool shape_is_null(const Shape& s) { return s.shape.IsNull(); }
+// Hash consistent with IsSame (TShape + Location, orientation ignored).
+static size_t shape_hash(const Shape& s) { return std::hash<TopoDS_Shape>{}(s.shape); }
+static bool edge_is_degenerated(const Shape& edge) { return BRep_Tool::Degenerated(TopoDS::Edge(edge.shape)); }
 static int shape_orientation(const Shape& s) { return static_cast<int>(s.shape.Orientation()); }
 static bool shape_is_same(const Shape& a, const Shape& b) { return a.shape.IsSame(b.shape); }
 static bool shape_is_equal(const Shape& a, const Shape& b) { return a.shape.IsEqual(b.shape); }
@@ -83,6 +91,9 @@ static Shape outer_wire(const Shape& face) {
 void register_explore(nb::module_& m) {
     m.def("shape_explore", &shape_explore);
     m.def("shape_type", &shape_type);
+    m.def("shape_is_null", &shape_is_null);
+    m.def("shape_hash", &shape_hash);
+    m.def("edge_is_degenerated", &edge_is_degenerated);
     m.def("shape_orientation", &shape_orientation);
     m.def("shape_is_same", &shape_is_same);
     m.def("shape_is_equal", &shape_is_equal);

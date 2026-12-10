@@ -10,6 +10,7 @@ exactly the 1-based ``TCol*`` interface used by the test-suite and any introspec
 ``LowerRow()/UpperCol()/NbRows()`` ...). No compiled extension is required for this module.
 """
 
+from typing import Any
 from typing import Sequence
 
 from compas.geometry import Point
@@ -62,7 +63,7 @@ class _Array1:
 
     def __init__(self, lower: int, upper: int, default=None):
         self._lower = lower
-        self._items = [default for _ in range(upper - lower + 1)]
+        self._items: list[Any] = [default for _ in range(upper - lower + 1)]
 
     def Lower(self) -> int:  # noqa: N802
         return self._lower

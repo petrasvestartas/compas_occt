@@ -1,5 +1,6 @@
 from compas_viewer.viewer import Viewer
 
+from compas.geometry import Brep
 from compas.geometry import Circle
 from compas.geometry import Vector
 from compas_occt.brep import OCCBrep
@@ -13,5 +14,5 @@ edge = OCCBrepEdge.from_curve(curve)
 brep = OCCBrep.from_extrusion(edge, Vector(0, 0, 10))
 
 viewer = Viewer()
-viewer.scene.add(brep)
+viewer.scene.add(Brep.from_native(brep.native_brep))
 viewer.show()

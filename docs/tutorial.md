@@ -62,7 +62,7 @@ print(union.is_solid, union.volume, union.area)
 ```
 
 A Brep can also be reduced to the wire geometry of its boundary. `to_curves()` converts every
-edge to the COMPAS curve matching its underlying geometry -- a `Line` for a straight edge, a
+edge to the COMPAS curve matching its underlying geometry -- a `LineCurve` for a straight edge, a
 `Circle` for a circular one, and so on -- reporting each edge once even where two faces share it.
 
 ```python
@@ -98,20 +98,33 @@ for polyline in plate.to_polylines():
 ## Visualisation
 
 `compas_occt` geometry is visualised with [compas_viewer](https://github.com/compas-dev/compas_viewer).
-Convert a Brep to its tessellated mesh and boundary curves, and add those to the viewer.
+The viewer draws the core COMPAS types, so add a `compas.geometry.Brep` -- created through the
+plugin system, or wrapped around the native shape of an `OCCBrep` with `Brep.from_native`.
+
+```python
+from compas.geometry import Box
+from compas.geometry import Brep
+from compas_occt.brep import OCCBrep
+from compas_viewer import Viewer
+
+brep = OCCBrep.from_box(Box(1)).filleted(0.1)
+
+viewer = Viewer()
+viewer.scene.add(Brep.from_native(brep.native_brep))
+viewer.show()
+```
+
+To work with the triangles yourself, tessellate the Brep. The linear deflection is in model
+units, the angular deflection in degrees; the result also carries the discretised boundary edges.
 
 ```python
 from compas.geometry import Box
 from compas_occt.brep import OCCBrep
-from compas_viewer import Viewer
 
 brep = OCCBrep.from_box(Box(1))
-mesh, boundaries = brep.to_tesselation()
+tessellation = brep.to_tessellation(linear_deflection=0.01, angular_deflection=10)
 
-viewer = Viewer()
-viewer.scene.add(mesh)
-viewer.scene.add(boundaries)
-viewer.show()
+print(tessellation.number_of_triangles, len(tessellation.polylines))
 ```
 
 
@@ -150,4 +163,5 @@ curve = NurbsCurve.from_points(points)
 ```
 
 The advantage of using the plugin system is that it allows COMPAS to automatically switch to different backends depending on the current environment without changing the script.
-For example, when working in Rhino, the first script will throw an error, whereas the second script will work as expected by switching to RhinoCommon as a backend.
+`compas_occt` registers its plugins through the `compas.plugins` entry-point group, so they are available as soon as the package is installed.
+The core types it returns (`NurbsCurve`, `NurbsSurface`, `Brep`) wrap the OCCT objects, which remain accessible as `native_curve`, `native_surface` and `native_brep`.

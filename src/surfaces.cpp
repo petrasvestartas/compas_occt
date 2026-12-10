@@ -11,6 +11,8 @@
 #include <Geom_Line.hxx>
 #include <GeomAdaptor_Surface.hxx>
 #include <GeomAPI_IntCS.hxx>
+#include <GeomAPI_IntSS.hxx>
+#include <optional>
 #include <GeomAPI_ProjectPointOnSurf.hxx>
 #include <GeomLProp_SLProps.hxx>
 #include <Bnd_Box.hxx>
@@ -101,12 +103,14 @@ static std::tuple<std::tuple<Triple, Triple, Triple>, double, double, double> su
 }
 
 // (point, u, v)
-static std::tuple<Triple, double, double> surface_closest_point(const GeomSurface& s, const Triple& point) {
+// (point, u, v) of the closest point, or None if the projection finds no point.
+static std::optional<std::tuple<Triple, double, double>> surface_closest_point(const GeomSurface& s, const Triple& point) {
     GeomAPI_ProjectPointOnSurf projector(to_pnt(point), s.surface);
+    if (projector.NbPoints() == 0) return std::nullopt;
     Triple nearest = from_pnt(projector.NearestPoint());
     double u, v;
     projector.LowerDistanceParameters(u, v);
-    return {nearest, u, v};
+    return std::make_tuple(nearest, u, v);
 }
 
 static std::vector<Triple> surface_intersections_with_line(const GeomSurface& s, const Triple& loc, const Triple& dir) {
@@ -121,6 +125,15 @@ static std::vector<Triple> surface_intersections_with_curve(const GeomSurface& s
     GeomAPI_IntCS intersection(c.curve, s.surface);
     std::vector<Triple> out;
     for (int i = 1; i <= intersection.NbPoints(); ++i) out.push_back(from_pnt(intersection.Point(i)));
+    return out;
+}
+
+// Intersection curves of two surfaces (GeomAPI_IntSS); empty when the algorithm fails.
+static std::vector<GeomCurve> surface_intersections_with_surface(const GeomSurface& a, const GeomSurface& b, double tol) {
+    GeomAPI_IntSS op(a.surface, b.surface, tol);
+    std::vector<GeomCurve> out;
+    if (!op.IsDone()) return out;
+    for (int i = 1; i <= op.NbLines(); ++i) out.emplace_back(op.Line(i));
     return out;
 }
 
@@ -144,5 +157,6 @@ void register_surfaces(nb::module_& m) {
     m.def("surface_closest_point", &surface_closest_point);
     m.def("surface_intersections_with_line", &surface_intersections_with_line);
     m.def("surface_intersections_with_curve", &surface_intersections_with_curve);
+    m.def("surface_intersections_with_surface", &surface_intersections_with_surface, "surface_a"_a, "surface_b"_a, "tol"_a);
 }
 

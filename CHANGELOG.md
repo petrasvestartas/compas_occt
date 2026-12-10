@@ -5,6 +5,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- Ported to COMPAS 3, following the `c3-upgrade` branches of `compas_occ` and `compas_framework`.
+  Requires Python >= 3.12 and `compas>=3,<4`.
+- Plugins are now registered through the `compas.plugins` entry-point group
+  (`compas_occt.plugins.brep`, `.curves`, `.surfaces` and `.intersections`) instead of
+  `__all_plugins__`, using the per-operation COMPAS 3 plugin categories.
+- The package ships a `py.typed` marker.
+
+### Removed
+
+- `compas_occt.scene`. The COMPAS 3 viewer draws the core types (`Brep`, `NurbsCurve`, ...),
+  which dispatch to compas_occt through its plugins; add an `OCCBrep` to a scene as
+  `Brep.from_native(occbrep.native_brep)`.
+- CI follows the COMPAS 3 package layout (`compas-actions` v2, pinned by commit): `build`
+  (ruff, ruff format, pyright and pytest on Python 3.12/3.14, cibuildwheel wheels with content
+  verification, per-platform wheel smoke tests, sdist rebuild), `docs`, `pull-request-policy`,
+  `prepare-release` and `release`. Releases are cut by merging a release pull request opened by
+  `prepare-release`, instead of pushing a tag.
+- Development dependencies are uv dependency groups (`dev`, `docs`, `viz`) locked in `uv.lock`;
+  `requirements.txt`, `requirements-dev.txt` and `environment.yml` are removed.
+
 ## [0.1.20] 2026-09-01
 
 ### Added

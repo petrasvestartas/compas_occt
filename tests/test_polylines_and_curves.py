@@ -18,7 +18,7 @@ from compas.geometry import Box
 from compas.geometry import Circle
 from compas.geometry import Cylinder
 from compas.geometry import Frame
-from compas.geometry import Line
+from compas.geometry import LineCurve
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Sphere
@@ -55,7 +55,7 @@ def test_box_is_polygonal():
 
 
 def test_polygons_are_polygonal():
-    brep = OCCBrep.from_polygons(Box(2).polygons, solid=True)
+    brep = OCCBrep.from_polygons(Box(2).to_polygonal_surface().polygons, solid=True)
     assert brep.is_polygonal
 
 
@@ -100,7 +100,7 @@ def test_to_curves_of_a_box_are_its_lines():
     brep = OCCBrep.from_box(Box(2))
     curves = brep.to_curves()
 
-    assert all(isinstance(curve, Line) for curve in curves)
+    assert all(isinstance(curve, LineCurve) for curve in curves)
     assert all(TOL.is_close(curve.length, 2.0) for curve in curves)
     assert TOL.is_close(sum(curve.length for curve in curves), 24.0)
 
@@ -120,7 +120,7 @@ def test_to_curves_works_without_faces():
     curves = _single_edge().to_curves()
 
     assert len(curves) == 1
-    assert isinstance(curves[0], Line)
+    assert isinstance(curves[0], LineCurve)
     assert TOL.is_close(curves[0].length, 1.0)
 
 

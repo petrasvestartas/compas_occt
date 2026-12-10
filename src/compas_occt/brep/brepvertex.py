@@ -1,8 +1,12 @@
+from typing import Optional
+
 from compas.geometry import BrepVertex
 from compas.geometry import Point
 from compas_occt import _occt as _brep
 from compas_occt.conversions import point_to_compas
 from compas_occt.conversions.geometry import point_to_occ
+
+from ._element_attributes import _ElementAttributes
 
 
 class OCCBrepVertex(BrepVertex):
@@ -28,14 +32,16 @@ class OCCBrepVertex(BrepVertex):
     def __from_data__(cls, data: dict) -> "OCCBrepVertex":
         raise NotImplementedError
 
-    def __init__(self, occ_vertex):
+    def __init__(self, occ_vertex, *, _attributes: Optional[_ElementAttributes] = None) -> None:
         super().__init__()
         self._occ_vertex = occ_vertex
+        if _attributes is not None:
+            _attributes.bind(self, occ_vertex)
 
-    def __eq__(self, other: "OCCBrepVertex") -> bool:
+    def __eq__(self, other: object) -> bool:
         return self.is_equal(other)
 
-    def is_same(self, other: "OCCBrepVertex") -> bool:
+    def is_same(self, other: object) -> bool:
         """Check if this vertex is the same as another vertex.
 
         Two vertices are the same if they have the same location.
@@ -55,7 +61,7 @@ class OCCBrepVertex(BrepVertex):
             return False
         return _brep.shape_is_same(self.occ_vertex, other.occ_vertex)
 
-    def is_equal(self, other: "OCCBrepVertex") -> bool:
+    def is_equal(self, other: object) -> bool:
         """Check if this vertex is equal to another vertex.
 
         Two vertices are equal if they have the same location and orientation.
@@ -81,6 +87,10 @@ class OCCBrepVertex(BrepVertex):
 
     @property
     def occ_vertex(self):
+        return self._occ_vertex
+
+    @property
+    def native_vertex(self):
         return self._occ_vertex
 
     @occ_vertex.setter

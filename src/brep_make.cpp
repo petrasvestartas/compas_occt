@@ -14,6 +14,9 @@
 #include <TopoDS_Face.hxx>
 #include <TopoDS_Shell.hxx>
 #include <TopoDS_Compound.hxx>
+#include <TopoDS_CompSolid.hxx>
+#include <TopoDS_Solid.hxx>
+#include <TopAbs_ShapeEnum.hxx>
 
 #include <gp_Lin.hxx>
 #include <gp_Circ.hxx>
@@ -42,6 +45,7 @@
 #include <BRepBuilderAPI_MakeWire.hxx>
 #include <BRepBuilderAPI_MakePolygon.hxx>
 #include <BRepBuilderAPI_MakeFace.hxx>
+#include <BRepLib.hxx>
 #include <BRepBuilderAPI_Copy.hxx>
 #include <BRepBuilderAPI_Transform.hxx>
 #include <BRepBuilderAPI_NurbsConvert.hxx>
@@ -234,7 +238,37 @@ static Shape face_add_loop(const Shape& face, const Shape& loop, bool reverse) {
         builder.Add(TopoDS::Wire(loop.shape.Reversed()));
     else
         builder.Add(as_wire(loop));
+    if (!builder.IsDone()) throw std::runtime_error("The loop could not be added to the face.");
     return Shape(builder.Face());
+}
+
+// An empty shape of a given TopAbs_ShapeEnum kind (compound, compsolid, solid, shell, wire).
+static Shape make_empty(int kind) {
+    BRep_Builder b;
+    switch (static_cast<TopAbs_ShapeEnum>(kind)) {
+    case TopAbs_COMPOUND: { TopoDS_Compound c; b.MakeCompound(c); return Shape(c); }
+    case TopAbs_COMPSOLID: { TopoDS_CompSolid c; b.MakeCompSolid(c); return Shape(c); }
+    case TopAbs_SOLID: { TopoDS_Solid c; b.MakeSolid(c); return Shape(c); }
+    case TopAbs_SHELL: { TopoDS_Shell c; b.MakeShell(c); return Shape(c); }
+    case TopAbs_WIRE: { TopoDS_Wire c; b.MakeWire(c); return Shape(c); }
+    default: throw std::invalid_argument("Only compounds, compsolids, solids, shells and wires can be empty.");
+    }
+}
+
+// A planar face bounded by a closed wire (BRepBuilderAPI_MakeFace(wire, OnlyPlane=true)).
+static Shape make_face_wire(const Shape& wire) {
+    BRepBuilderAPI_MakeFace builder(as_wire(wire), Standard_True);
+    if (!builder.IsDone()) throw std::runtime_error("A planar face could not be built from the wire.");
+    return Shape(builder.Face());
+}
+
+// Complete an edge that only has a curve on a surface: build its 3D curve and make the
+// parametrisations agree (BRepLib::BuildCurves3d + BRepLib::SameParameter).
+static Shape edge_build_curves3d(const Shape& edge) {
+    TopoDS_Edge e = TopoDS::Edge(edge.shape);
+    if (!BRepLib::BuildCurves3d(e)) throw std::runtime_error("The 3D curve of the edge could not be built.");
+    BRepLib::SameParameter(e);
+    return Shape(e);
 }
 
 // ---------------------------------------------------------------------------
@@ -338,6 +372,9 @@ void register_make(nb::module_& m) {
     m.def("make_face_torus", &make_face_torus, "torus"_a, "loop"_a = nb::none(), "inside"_a = true);
     m.def("make_face_surface", &make_face_surface, "surface"_a, "domain"_a = nb::none(), "precision"_a = 1e-6, "loop"_a = nb::none(), "inside"_a = true);
     m.def("face_add_loop", &face_add_loop, "face"_a, "loop"_a, "reverse"_a = false);
+    m.def("make_face_wire", &make_face_wire, "wire"_a);
+    m.def("make_empty", &make_empty, "kind"_a);
+    m.def("edge_build_curves3d", &edge_build_curves3d, "edge"_a);
     m.def("make_prism", &make_prism);
     m.def("make_pipe", &make_pipe);
     m.def("make_thrusections", &make_thrusections, "wires"_a, "solid"_a = false, "ruled"_a = false);

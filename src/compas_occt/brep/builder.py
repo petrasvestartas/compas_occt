@@ -14,10 +14,14 @@ class OCCBrepBuilder:
     Parameters
     ----------
     make_solid : bool, optional
+        Convert the resulting shell to a solid, if possible.
+    heal : bool, optional
+        Heal the shell before converting it.
     """
 
-    def __init__(self, make_solid: Optional[bool] = True):
+    def __init__(self, make_solid: Optional[bool] = True, heal: bool = False):
         self.make_solid = make_solid
+        self.heal = heal
 
     def build(self, faces: list[dict]) -> OCCBrep:
         """Build a COMPAS OCC brep from list of faces represented by their serialisation data.
@@ -38,7 +42,8 @@ class OCCBrepBuilder:
 
         shell = _brep.shell_from_faces(occ_faces)
         brep = OCCBrep.from_native(shell)
-        brep.heal()
+        if self.heal:
+            brep.heal()
         if self.make_solid:
             brep.make_solid()
         return brep
@@ -150,14 +155,21 @@ class OCCBrepBuilder:
         else:
             raise NotImplementedError
 
-        loops = data["loops"]
-        boundary = self.build_wire(loops[0], surface)
-        face = _brep.make_face_surface(surface, loop=boundary)
+        from .brepface import OCCBrepFace
+        from .breploop import OCCBrepLoop
 
-        if len(loops) > 1:
-            for edges in loops[1:]:
-                hole = self.build_wire(edges, surface)
-                face = _brep.face_add_loop(face, hole, False)
+        loops = data["loops"]
+        if not loops:
+            raise ValueError("A serialized face requires an external boundary loop.")
+        boundary = self.build_wire(loops[0], surface)
+        try:
+            face = _brep.make_face_surface(surface, loop=boundary)
+        except Exception as error:
+            raise ValueError("The serialized external boundary does not define a face on the surface.") from error
+
+        for edges in loops[1:]:
+            hole = OCCBrepLoop(self.build_wire(edges, surface))
+            face = OCCBrepFace._face_with_inner_loop(face, hole, reverse=None)
 
         if data["orientation"] != _brep.shape_orientation(face):
             face = _brep.set_orientation(face, data["orientation"])

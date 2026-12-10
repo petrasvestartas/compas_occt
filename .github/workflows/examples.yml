@@ -1,29 +1,36 @@
 name: examples
 
-# Manually run the docs examples headless (GUI stripped) against the PUBLISHED
-# compas_occt wheel, on every OS -- coverage the unit tests don't provide. Trigger
-# from the Actions tab ("Run workflow") or: gh workflow run examples.yml
+# Run the docs examples headless (GUI stripped) against a PUBLISHED compas_occt wheel, on every
+# OS -- coverage the unit tests don't provide. Trigger from the Actions tab or:
+#   gh workflow run examples.yml -f version=<version>
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "compas_occt version to install from PyPI"
-        default: "0.1.16"
+        description: compas_occt version to install from PyPI
+        required: true
+
+permissions:
+  contents: read
 
 jobs:
   examples:
-    name: examples on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-14, macos-15-intel, ubuntu-latest, windows-latest]
+        os: [ubuntu-latest, macos-15-intel, macos-15, windows-latest]
+        python: ["3.12", "3.14"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          python-version: "3.12"
-      - name: Install published compas_occt + deps
-        run: pip install "compas_occt==${{ inputs.version }}" compas numpy
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install published compas_occt
+        env:
+          VERSION: ${{ inputs.version }}
+        run: python -m pip install "compas_occt==$VERSION"
       - name: Run examples headless
         run: python tests/run_examples_headless.py

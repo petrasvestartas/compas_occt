@@ -5,16 +5,16 @@ return :class:`Shape` handle wrappers (faces/shells), matching ``compas_occ``'s 
 ``triangle_to_face``/``quad_to_face``/``ngon_to_face``/``compas_*_to_occ_shell``.
 """
 
-from typing import Annotated
+from collections.abc import Sequence
 from typing import Union
 
-import compas.geometry
 from compas.datastructures import Mesh
 from compas.geometry import Polygon
+from compas.typing import PointLike
 
-Triangle = Union[Polygon, Annotated[list[Union[Annotated[list[float], 3], compas.geometry.Point]], 3]]
-Quad = Union[Polygon, Annotated[list[Union[Annotated[list[float], 3], compas.geometry.Point]], 4]]
-NGon = Union[Polygon, list[Union[Annotated[list[float], 3], compas.geometry.Point]]]
+Triangle = Union[Polygon, Sequence[PointLike]]
+Quad = Union[Polygon, Sequence[PointLike]]
+NGon = Union[Polygon, Sequence[PointLike]]
 
 
 def _coords(points) -> list[list[float]]:

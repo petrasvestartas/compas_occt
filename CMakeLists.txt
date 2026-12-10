@@ -169,5 +169,6 @@ add_nanobind_module(_occt
     src/surfaces.cpp src/nurbssurface.cpp
     src/brep_explore.cpp src/brep_props.cpp src/brep_make.cpp src/brep_adaptor.cpp src/brep_relations.cpp src/brep_boolean.cpp src/brep_fix.cpp
     src/meshing.cpp
-    src/io.cpp)
+    src/io.cpp
+    src/interchange.cpp)
 

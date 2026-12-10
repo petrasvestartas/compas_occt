@@ -28,6 +28,7 @@ void register_boolean(nb::module_&);
 void register_fix(nb::module_&);
 void register_meshing(nb::module_&);
 void register_io(nb::module_&);
+void register_interchange(nb::module_&);
 
 NB_MODULE(_occt, m) {
     m.doc() = "Direct nanobind bindings of OCCT 8 (single module, one OCCT copy).";
@@ -50,5 +51,6 @@ NB_MODULE(_occt, m) {
     register_fix(m);
     register_meshing(m);
     register_io(m);
+    register_interchange(m);
     m.def("occt_version", []() { return std::string(OCC_VERSION_STRING_EXT); });
 }

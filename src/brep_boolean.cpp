@@ -24,6 +24,10 @@
 #include <BRepExtrema_ShapeProximity.hxx>
 #include <NCollection_DataMap.hxx>
 #include <TColStd_PackedMapOfInteger.hxx>
+#include <BRepIntCurveSurface_Inter.hxx>
+#include <GeomAdaptor_Curve.hxx>
+#include <gp_Lin.hxx>
+#include <gp_Pln.hxx>
 
 static TopTools_ListOfShape to_list(const std::vector<Shape>& shapes) {
     TopTools_ListOfShape L;
@@ -148,6 +152,48 @@ static std::pair<std::vector<Shape>, std::vector<Shape>> overlap(
     return {faces1, faces2};
 }
 
+// ---------------------------------------------------------------------------
+// intersections with the boundary of a shape
+// ---------------------------------------------------------------------------
+
+static std::vector<Triple> collect_points(BRepIntCurveSurface_Inter& op) {
+    std::vector<Triple> out;
+    for (; op.More(); op.Next()) out.push_back(from_pnt(op.Pnt()));
+    return out;  // Python removes duplicates within the tolerance
+}
+
+// Points where an infinite line crosses the faces of a shape.
+static std::vector<Triple> brep_intersections_with_line(const Shape& s, const Triple& loc, const Triple& dir, double tol) {
+    BRepIntCurveSurface_Inter op;
+    op.Init(s.shape, gp_Lin(to_pnt(loc), to_dir(dir)), tol);
+    return collect_points(op);
+}
+
+// Points where a curve crosses the faces of a shape.
+static std::vector<Triple> brep_intersections_with_curve(const Shape& s, const GeomCurve& c, double tol) {
+    BRepIntCurveSurface_Inter op;
+    op.Init(s.shape, GeomAdaptor_Curve(c.curve), tol);
+    return collect_points(op);
+}
+
+// Section of a shape with an infinite plane = (point, normal).
+static Shape section_with_plane(const Shape& s, const std::array<Triple, 2>& plane, double fuzzy) {
+    BRepAlgoAPI_Section op(s.shape, gp_Pln(to_pnt(plane[0]), to_dir(plane[1])), Standard_False);
+    op.SetFuzzyValue(fuzzy);
+    op.Build();
+    if (!op.IsDone()) throw std::runtime_error("Section operation could not be completed.");
+    return Shape(op.Shape());
+}
+
+// Section of two shapes with a fuzzy value.
+static Shape section_with_fuzzy(const Shape& a, const Shape& b, double fuzzy) {
+    BRepAlgoAPI_Section op(a.shape, b.shape, Standard_False);
+    op.SetFuzzyValue(fuzzy);
+    op.Build();
+    if (!op.IsDone()) throw std::runtime_error("Section operation could not be completed.");
+    return Shape(op.Shape());
+}
+
 void register_boolean(nb::module_& m) {
     // These OCCT operations are long-running and operate purely on C++ data (no Python
     // callbacks), so release the GIL for the duration -> callers can run many of them in
@@ -161,4 +207,8 @@ void register_boolean(nb::module_& m) {
     m.def("fillet", &fillet, gil());
     m.def("offset", &offset, gil());
     m.def("overlap", &overlap, gil());
+    m.def("brep_intersections_with_line", &brep_intersections_with_line, "shape"_a, "location"_a, "direction"_a, "tol"_a, gil());
+    m.def("brep_intersections_with_curve", &brep_intersections_with_curve, "shape"_a, "curve"_a, "tol"_a, gil());
+    m.def("section_with_plane", &section_with_plane, "shape"_a, "plane"_a, "fuzzy"_a, gil());
+    m.def("section_with_fuzzy", &section_with_fuzzy, "shape_a"_a, "shape_b"_a, "fuzzy"_a, gil());
 }

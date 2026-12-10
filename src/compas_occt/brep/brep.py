@@ -1,17 +1,24 @@
-import pathlib
+from math import isfinite
+from math import radians
+from os import PathLike
+from typing import Literal
 from typing import Optional
 from typing import Union
+from typing import cast
 
 import compas.datastructures
 import compas.geometry
+from compas.data import Data
 from compas.datastructures import Mesh
 from compas.geometry import Box
-from compas.geometry import Brep
+from compas.geometry import BrepVertex
+from compas.geometry import Curve
 from compas.geometry import Frame
 from compas.geometry import Plane
 from compas.geometry import Point
 from compas.geometry import Polygon
 from compas.geometry import Polyline
+from compas.geometry import Tessellation
 from compas.geometry import Translation
 from compas.geometry import Vector
 from compas.geometry import is_point_behind_plane
@@ -34,11 +41,15 @@ from compas_occt.geometry import OCCNurbsSurface
 from compas_occt.geometry import OCCSurface
 from compas_occt.occ import COMPOUND
 from compas_occt.occ import COMPSOLID
+from compas_occt.occ import FACE
 from compas_occt.occ import SHELL
 from compas_occt.occ import SOLID
 from compas_occt.occ import compute_shape_centreofmass
 from compas_occt.occ import split_shapes
 
+from ._element_attributes import _attach_element_attributes
+from ._element_attributes import _remap_element_attributes
+from ._element_attributes import _require_element_attributes
 from .brepedge import OCCBrepEdge
 from .brepface import OCCBrepFace
 from .breploop import OCCBrepLoop
@@ -46,6 +57,9 @@ from .brepvertex import OCCBrepVertex
 from .errors import BrepBooleanError
 from .errors import BrepError
 from .errors import BrepFilletError
+from .errors import BrepTessellationError
+
+FilePath = Union[str, PathLike[str]]
 
 
 def _shape_list(items) -> list:
@@ -147,7 +161,15 @@ def _finalize_boolean(brep: "OCCBrep") -> "OCCBrep":
     return brep
 
 
-class OCCBrep(Brep):
+def _planar_face_from_wire(wire):
+    """Build a planar face bounded by a closed wire (``BRepBuilderAPI_MakeFace(wire, true)``)."""
+    try:
+        return _brep.make_face_wire(wire)
+    except RuntimeError as error:
+        raise ValueError("Capped extrusions require a closed planar profile.") from error
+
+
+class OCCBrep(Data):
     """
     Class for Boundary Representation of geometric entities.
 
@@ -172,11 +194,7 @@ class OCCBrep(Brep):
 
     @property
     def __data__(self) -> dict:
-        return {
-            "vertices": [vertex.__data__ for vertex in self.vertices],
-            "edges": [edge.__data__ for edge in self.edges],
-            "faces": [face.__data__ for face in self.faces],
-        }
+        return self.to_data(include_native=True)
 
     @classmethod
     def __from_data__(cls, data: dict) -> "OCCBrep":
@@ -192,11 +210,7 @@ class OCCBrep(Brep):
         OCCBrep
 
         """
-        from .builder import OCCBrepBuilder
-
-        builder = OCCBrepBuilder()
-        brep = builder.build(data["faces"])
-        return brep
+        return cls.from_data(data)
 
     def __init__(self) -> None:
         super().__init__()
@@ -213,15 +227,41 @@ class OCCBrep(Brep):
         self._volume = None
         self._centroid = None
 
-    def copy(self) -> "OCCBrep":
+    def __sub__(self, other: "OCCBrep") -> "OCCBrep":
+        """Compute the boolean difference using the "-" operator."""
+        return self.boolean_difference(other)
+
+    def __and__(self, other: "OCCBrep") -> "OCCBrep":
+        """Compute the boolean intersection using the "&" operator."""
+        return self.boolean_intersection(other)
+
+    def __add__(self, other: "OCCBrep") -> "OCCBrep":
+        """Compute the boolean union using the "+" operator."""
+        return self.boolean_union(other)
+
+    def copy(self, cls: Optional[type] = None, copy_guid: bool = False) -> "OCCBrep":
         """Deep-copy this BRep using the native OCC copying mechanism.
+
+        Parameters
+        ----------
+        cls
+            The type of BRep implementation to return.
+        copy_guid
+            If `True`, copy the data object identifier.
 
         Returns
         -------
         OCCBrep
 
         """
-        return OCCBrep.from_native(_brep.copy(self.occ_shape))
+        target_cls = cls or type(self)
+        shape = _brep.copy(self.occ_shape)
+        _remap_element_attributes(self.occ_shape, shape, copy=True)
+        brep = target_cls.from_native(shape)
+        brep.name = self.name
+        if copy_guid:
+            brep._guid = self.guid
+        return brep
 
     # ==============================================================================
     # Customization
@@ -259,8 +299,8 @@ class OCCBrep(Brep):
         self.occ_shape = shape
 
     @property
-    def orientation(self):
-        return _brep.shape_orientation(self.occ_shape)
+    def orientation(self) -> Literal[0, 1, 2, 3]:
+        return cast(Literal[0, 1, 2, 3], _brep.shape_orientation(self.occ_shape))
 
     # ==============================================================================
     # Properties
@@ -287,28 +327,73 @@ class OCCBrep(Brep):
         return self.type == COMPSOLID
 
     @property
+    def is_valid(self) -> bool:
+        return _brep.is_valid(self.occ_shape)
+
+    @property
     def is_orientable(self) -> bool:
-        return _brep.is_orientable(self.occ_shape)
+        """Whether the BRep is orientable.
+
+        Raises
+        ------
+        NotImplementedError
+            OCC does not currently compute this semantic property.
+
+        """
+        raise NotImplementedError("OCC does not compute whether a BRep is orientable.")
 
     @property
     def is_closed(self) -> bool:
-        return _brep.is_closed(self.occ_shape)
+        """Whether the BRep has no naked boundaries.
+
+        Raises
+        ------
+        NotImplementedError
+            OCC does not currently compute this semantic property.
+
+        """
+        raise NotImplementedError("OCC does not compute whether a BRep has naked boundaries.")
 
     @property
     def is_infinite(self) -> bool:
-        return _brep.is_infinite(self.occ_shape)
+        """Whether the BRep is infinite.
+
+        Raises
+        ------
+        NotImplementedError
+            OCC does not currently compute this semantic property.
+
+        """
+        raise NotImplementedError("OCC does not compute whether a BRep is infinite.")
 
     @property
     def is_convex(self) -> bool:
-        return _brep.is_convex(self.occ_shape)
+        """Whether the BRep is convex.
+
+        Raises
+        ------
+        NotImplementedError
+            OCC does not currently compute this semantic property.
+
+        """
+        raise NotImplementedError("OCC does not compute whether a BRep is convex.")
 
     @property
     def is_manifold(self) -> bool:
-        return False
+        """Whether the BRep is manifold.
+
+        Raises
+        ------
+        NotImplementedError
+            OCC does not currently compute this semantic property.
+
+        """
+        raise NotImplementedError("OCC does not compute whether a BRep is manifold.")
 
     @property
     def is_surface(self) -> bool:
-        return False
+        """Whether the BRep consists of a single face."""
+        return self.type == FACE
 
     @property
     def is_polygonal(self) -> bool:
@@ -361,38 +446,46 @@ class OCCBrep(Brep):
     @property
     def vertices(self) -> list[OCCBrepVertex]:
         if self._vertices is None:
-            self._vertices = [OCCBrepVertex(vertex) for vertex in _brep.shape_explore(self.occ_shape, 7)]
+            attributes = _require_element_attributes(self.occ_shape)
+            self._vertices = [OCCBrepVertex(vertex, _attributes=attributes) for vertex in _brep.shape_explore(self.occ_shape, 7)]
         return self._vertices
 
     @property
     def edges(self) -> list[OCCBrepEdge]:
         if self._edges is None:
-            self._edges = [OCCBrepEdge(edge) for edge in _brep.shape_explore(self.occ_shape, 6)]
+            attributes = _require_element_attributes(self.occ_shape)
+            self._edges = [OCCBrepEdge(edge, _attributes=attributes) for edge in _brep.shape_explore(self.occ_shape, 6)]
         return self._edges
 
     @property
     def loops(self) -> list[OCCBrepLoop]:
         if self._loops is None:
-            self._loops = [OCCBrepLoop(wire) for wire in _brep.shape_explore(self.occ_shape, 5)]
+            attributes = _require_element_attributes(self.occ_shape)
+            self._loops = [OCCBrepLoop(wire, _attributes=attributes) for wire in _brep.shape_explore(self.occ_shape, 5)]
         return self._loops
 
     @property
     def faces(self) -> list[OCCBrepFace]:
         if self._faces is None:
-            self._faces = [OCCBrepFace(face) for face in _brep.shape_explore(self.occ_shape, 4)]
+            attributes = _require_element_attributes(self.occ_shape)
+            self._faces = [OCCBrepFace(face, _attributes=attributes) for face in _brep.shape_explore(self.occ_shape, 4)]
         return self._faces
 
     @property
     def shells(self) -> list["OCCBrep"]:
         if self._shells is None:
-            self._shells = [OCCBrep.from_native(shell) for shell in _brep.shape_explore(self.occ_shape, 3)]
+            self._shells = [self._subbrep(shell) for shell in _brep.shape_explore(self.occ_shape, 3)]
         return self._shells
 
     @property
     def solids(self) -> list["OCCBrep"]:
         if self._solids is None:
-            self._solids = [OCCBrep.from_native(solid) for solid in _brep.shape_explore(self.occ_shape, 2)]
+            self._solids = [self._subbrep(solid) for solid in _brep.shape_explore(self.occ_shape, 2)]
         return self._solids
+
+    def _subbrep(self, shape) -> "OCCBrep":
+        _attach_element_attributes(shape, _require_element_attributes(self.occ_shape))
+        return OCCBrep.from_native(shape)
 
     # ==============================================================================
     # Geometric Properties
@@ -440,10 +533,81 @@ class OCCBrep(Brep):
     # Read/Write
     # ==============================================================================
 
+    def to_data(self, include_native: bool = False, units: Optional[str] = None) -> dict:
+        """Convert the BRep to versioned JSON-compatible data.
+
+        Parameters
+        ----------
+        include_native
+            If `True`, include an exact Base64-encoded OCC BREP payload.
+        units
+            The unit identifier associated with the coordinates.
+
+        Returns
+        -------
+        dict
+            The versioned neutral schema and optional native payload.
+
+        """
+        from .serialization import brep_to_data
+
+        return brep_to_data(self, include_native=include_native, units=units)
+
+    @classmethod
+    def from_data(
+        cls,
+        data: dict,
+        prefer_native: bool = True,
+        validate: bool = True,
+        heal: bool = False,
+    ) -> "OCCBrep":
+        """Construct a BRep from versioned or legacy serialization data.
+
+        Parameters
+        ----------
+        data
+            The serialization data.
+        prefer_native
+            If `True`, use a compatible native payload when available.
+        validate
+            If `True`, reject an invalid reconstructed shape.
+        heal
+            If `True`, heal a neutral reconstruction before validation.
+
+        Returns
+        -------
+        OCCBrep
+            The reconstructed BRep.
+
+        """
+        from .serialization import brep_from_data
+
+        brep = brep_from_data(data, prefer_native=prefer_native, validate=validate, heal=heal)
+        if cls is OCCBrep:
+            return brep
+        return cls.from_native(brep.native_brep)
+
+    @classmethod
+    def from_brep(cls, filename: FilePath) -> "OCCBrep":
+        """Construct a BRep from a native Open CASCADE BREP file.
+
+        Parameters
+        ----------
+        filename
+            The file path.
+
+        Returns
+        -------
+        OCCBrep
+            The geometry stored in the file.
+
+        """
+        return cls.from_native(_io.read_brep(str(filename)))
+
     @classmethod
     def from_step(
         cls,
-        filename: Union[str, pathlib.Path],
+        filename: FilePath,
         heal: bool = False,
         solid: bool = False,
     ) -> "OCCBrep":
@@ -471,7 +635,7 @@ class OCCBrep(Brep):
         return brep
 
     @classmethod
-    def from_step_with_attributes(cls, filename: Union[str, pathlib.Path]) -> list[tuple["OCCBrep", str, dict]]:
+    def from_step_with_attributes(cls, filename: FilePath) -> list[tuple["OCCBrep", str, dict]]:
         """Read a STEP file together with the name and attributes of each top-level shape.
 
         Parameters
@@ -491,7 +655,7 @@ class OCCBrep(Brep):
 
     def to_step_with_attributes(
         self,
-        filepath: Union[str, pathlib.Path],
+        filepath: FilePath,
         name: Optional[str] = None,
         attributes: Optional[dict] = None,
     ) -> None:
@@ -529,7 +693,7 @@ class OCCBrep(Brep):
         _io.write_step_with_attributes(self.occ_shape, str(filepath), name or self.name or "", strings, integers, reals)
 
     @classmethod
-    def from_iges(cls, filename: Union[str, pathlib.Path], solid: bool = True) -> "OCCBrep":
+    def from_iges(cls, filename: FilePath, solid: bool = True) -> "OCCBrep":
         """
         Conctruct a BRep from the data contained in a IGES file.
 
@@ -554,7 +718,7 @@ class OCCBrep(Brep):
 
     def to_brep(
         self,
-        filepath: Union[str, pathlib.Path],
+        filepath: FilePath,
     ) -> None:
         """
         Write the BRep shape to a BREP file.
@@ -573,7 +737,7 @@ class OCCBrep(Brep):
 
     def to_step(
         self,
-        filepath: Union[str, pathlib.Path],
+        filepath: FilePath,
         unit: str = "MM",
         author: Optional[str] = None,
         name: Optional[str] = None,
@@ -607,7 +771,7 @@ class OCCBrep(Brep):
 
     def to_stl(
         self,
-        filepath: Union[str, pathlib.Path],
+        filepath: FilePath,
         linear_deflection: float = 1e-3,
         angular_deflection: float = 0.5,
     ) -> bool:
@@ -630,7 +794,7 @@ class OCCBrep(Brep):
         """
         return _io.write_stl(self.occ_shape, str(filepath), linear_deflection, angular_deflection)
 
-    def to_iges(self, filepath: Union[str, pathlib.Path]) -> bool:
+    def to_iges(self, filepath: FilePath) -> bool:
         """
         Write the BRep shape to a IGES file.
 
@@ -690,7 +854,7 @@ class OCCBrep(Brep):
         """
         occ_faces = []
         for face in faces:
-            if not face.is_valid():
+            if not face.is_valid:
                 face.fix()
             occ_faces.append(face.occ_face)
         shell = _brep.shell_from_faces(occ_faces)
@@ -767,9 +931,9 @@ class OCCBrep(Brep):
     @classmethod
     def from_extrusion(
         cls,
-        profile: Union[OCCBrepEdge, OCCBrepFace],
+        profile: Union[Curve, Polyline, OCCBrepEdge, OCCBrepFace],
         vector: Vector,
-        cap_ends: bool = False,
+        cap_ends: bool = True,
     ) -> "OCCBrep":
         """
         Construct a BRep by extruding a closed curve along a direction vector.
@@ -782,19 +946,42 @@ class OCCBrep(Brep):
             The extrusion vector.
             The extrusion has the same height as the length vector.
         cap_ends
-            Flag indicating that the ends of the brep should be capped.
-            Currently this flag is not supported.
+            If ``True``, cap the planar ends of the extrusion when possible.
 
         Returns
         -------
         OCCBrep
 
         """
-        if cap_ends:
-            raise NotImplementedError
+        if isinstance(profile, OCCBrepFace):
+            if cap_ends:
+                shape = profile.occ_face
+            else:
+                shape = _brep.compound_from_shapes([cast(OCCBrepLoop, loop).occ_wire for loop in profile.loops])
+        else:
+            if isinstance(profile, Polyline):
+                wire = OCCBrepLoop.from_polyline(profile).occ_wire
+                shape = wire
+            else:
+                if isinstance(profile, OCCBrepEdge):
+                    edge = profile.occ_edge
+                elif isinstance(profile, OCCCurve):
+                    edge = OCCBrepEdge.from_curve(profile).occ_edge
+                else:
+                    native_curve = getattr(profile, "native_curve", None)
+                    if native_curve is None:
+                        raise TypeError("The extrusion profile should be a curve, polyline, BRep edge, or BRep face.")
+                    edge = OCCBrepEdge.from_curve(OCCCurve.from_native(native_curve)).occ_edge
+                shape = edge
+                try:
+                    wire = _brep.make_wire([edge])
+                except Exception as error:
+                    raise ValueError("The extrusion profile could not be converted to a wire.") from error
+            if cap_ends:
+                shape = _planar_face_from_wire(wire)
 
         brep = cls()
-        brep.native_brep = _brep.make_prism(profile.occ_shape, vector_to_occ(vector))
+        brep.native_brep = _brep.make_prism(shape, vector_to_occ(vector))
         return brep
 
     @classmethod
@@ -824,7 +1011,7 @@ class OCCBrep(Brep):
             raise NotImplementedError
         wires = [OCCBrepLoop.from_edges([OCCBrepEdge.from_curve(curve)]).occ_wire for curve in curves]
         shape = _brep.make_thrusections(wires, False, False)
-        return Brep.from_native(shape)
+        return OCCBrep.from_native(shape)
 
     @classmethod
     def from_mesh(cls, mesh: compas.datastructures.Mesh, solid: bool = True) -> "OCCBrep":
@@ -1006,6 +1193,8 @@ class OCCBrep(Brep):
         precision: float = 1e-6,
         loop: Optional[OCCBrepLoop] = None,
         inside: bool = True,
+        holes: Optional[list[OCCBrepLoop]] = None,
+        boundary: Optional[OCCBrepLoop] = None,
     ) -> "OCCBrep":
         """
         Construct a BRep from a COMPAS surface.
@@ -1024,6 +1213,11 @@ class OCCBrep(Brep):
             The loop to trim the surface with.
         inside
             Whether to keep the inside or outside of the loop.
+        holes
+            Inner boundary loops.
+        boundary
+            The external boundary loop. This is the preferred name for
+            the legacy `loop` parameter.
 
         Returns
         -------
@@ -1037,6 +1231,8 @@ class OCCBrep(Brep):
             precision=precision,
             loop=loop,
             inside=inside,
+            holes=holes,
+            boundary=boundary,
         )
         return cls.from_brepfaces([face])
 
@@ -1185,57 +1381,69 @@ class OCCBrep(Brep):
     # Converters
     # ==============================================================================
 
-    def to_tesselation(
+    def to_tessellation(
         self,
-        linear_deflection: Optional[float] = None,
-        angular_deflection: Optional[float] = None,
-    ) -> tuple[Mesh, list[Polyline]]:
-        """
-        Create a tesselation of the shape for visualisation.
+        *,
+        linear_deflection: float,
+        angular_deflection: float,
+    ) -> Tessellation:
+        """Create a triangular tessellation of the trimmed BRep boundary.
 
         Parameters
         ----------
         linear_deflection
-            Allowable "distance" deviation between curved geometry and mesh discretisation.
+            The positive finite linear deflection in model units.
         angular_deflection
-            Allowable "curvature" deviation between curved geometry and mesh discretisation.
+            The positive finite angular deflection in degrees, no greater
+            than 180.
 
         Returns
         -------
-        tuple[Mesh, list[Polyline]]
+        Tessellation
+            The indexed triangles and discretized BRep edges.
+
+        Notes
+        -----
+        The core `Brep.to_tessellation` facade resolves defaults and validates
+        both values before plugin dispatch. This native adapter converts the
+        angular value to radians exactly once at the Open CASCADE boundary.
+        A copy of the shape is meshed, so the triangulation stored in this
+        BRep is not modified. Boundary polylines use the face triangulation
+        where available; free edges are discretized along their curves. An
+        edge shared by several faces is returned once.
+
+        Raises
+        ------
+        BrepTessellationError
+            If Open CASCADE raises while meshing, or produces no triangles for
+            a BRep that has faces. Native exceptions are available as the
+            exception cause.
 
         """
-        linear_deflection = linear_deflection or TOL.lineardeflection
-        angular_deflection = angular_deflection or TOL.angulardeflection
+        if not isfinite(linear_deflection) or not isfinite(angular_deflection):
+            raise ValueError("The deflection values should be finite.")
+        angular_deflection_radians = radians(angular_deflection)
 
-        vertices, triangles, edges = _meshing.tesselate(self.occ_shape, linear_deflection, angular_deflection)
-        mesh = Mesh.from_vertices_and_faces(vertices, triangles)
-        polylines = [Polyline([point_to_compas(point) for point in polyline]) for polyline in edges]
-        return mesh, polylines
+        try:
+            meshing_shape = _brep.copy(self.occ_shape)
+            vertices, triangles, edges = _meshing.tesselate(meshing_shape, linear_deflection, angular_deflection_radians)
+        except Exception as error:
+            raise BrepTessellationError("Open CASCADE could not mesh the BRep.") from error
 
-    def to_meshes(self, u: int = 16, v: int = 16) -> list[Mesh]:
-        """
-        Convert the faces of the BRep shape to meshes.
+        if len(triangles) == 0 and _brep.shape_explore(meshing_shape, FACE):
+            raise BrepTessellationError("Open CASCADE produced no triangulation for the BRep faces.")
 
-        Parameters
-        ----------
-        u
-            The number of mesh faces in the U direction of the underlying surface geometry of every face of the Brep.
-        v
-            The number of mesh faces in the V direction of the underlying surface geometry of every face of the Brep.
+        polylines = []
+        seen = set()
+        for polyline in edges:
+            points = [tuple(point) for point in polyline]
+            key = tuple(TOL.geometric_key(point) for point in points)
+            if key in seen or key[::-1] in seen:
+                continue
+            seen.add(key)
+            polylines.append(points)
 
-        Returns
-        -------
-        list[Mesh]
-
-        """
-        brep = OCCBrep.from_shape(_brep.nurbsconvert(self.occ_shape))
-        meshes = []
-        for face in brep.faces:
-            srf = OCCNurbsSurface.from_face(face.occ_face)
-            mesh = srf.to_tesselation()
-            meshes.append(mesh)
-        return meshes
+        return Tessellation(vertices, triangles, polylines=polylines)
 
     def to_polygons(self) -> list[Polygon]:
         """
@@ -1259,7 +1467,7 @@ class OCCBrep(Brep):
         Convert the edges of the BRep to curves.
 
         Every edge is converted to the COMPAS geometry matching its underlying curve:
-        a :class:`compas.geometry.Line` for a straight edge, a
+        a :class:`compas.geometry.LineCurve` for a straight edge, a
         :class:`compas.geometry.Circle` for a circular one, and so on, falling back to a
         :class:`compas.geometry.NurbsCurve` for a general B-spline edge. Trimming is
         respected -- the curve spans the edge, not the full underlying geometry.
@@ -1336,32 +1544,11 @@ class OCCBrep(Brep):
                 polylines.append(Polyline(points + [points[0]]))
         return polylines
 
-    def to_viewmesh(
-        self,
-        linear_deflection: Optional[float] = None,
-        angular_deflection: Optional[float] = None,
-    ) -> tuple[compas.datastructures.Mesh, list[compas.geometry.Polyline]]:
-        """
-        Convert the BRep to a view mesh.
-
-        Parameters
-        ----------
-        linear_deflection
-            Allowable "distance" deviation between curved geometry and mesh discretisation.
-        angular_deflection
-            Allowable "curvature" deviation between curved geometry and mesh discretisation.
-
-        Returns
-        -------
-        tuple[Mesh, list[Polyline]]
-        """
-        return self.to_tesselation(linear_deflection=linear_deflection, angular_deflection=angular_deflection)
-
     # ==============================================================================
     # Relationships
     # ==============================================================================
 
-    def vertex_neighbors(self, vertex: OCCBrepVertex) -> list[OCCBrepVertex]:
+    def vertex_neighbors(self, vertex: BrepVertex) -> list[OCCBrepVertex]:
         """
         Identify the neighbouring vertices of a given vertex.
 
@@ -1376,17 +1563,18 @@ class OCCBrep(Brep):
             The neighbouring vertices of the given vertex.
 
         """
-        results = _brep.ancestors(self.occ_shape, vertex.occ_vertex, 7, 6)
+        results = _brep.ancestors(self.occ_shape, vertex.native_vertex, 7, 6)
+        attributes = _require_element_attributes(self.occ_shape)
         vertices = []
         for occ_edge in results:
-            edge = OCCBrepEdge(occ_edge)
-            if not _brep.shape_is_same(edge.first_vertex.occ_vertex, vertex.occ_vertex):
+            edge = OCCBrepEdge(occ_edge, _attributes=attributes)
+            if not _brep.shape_is_same(edge.first_vertex.occ_vertex, vertex.native_vertex):
                 vertices.append(edge.first_vertex)
             else:
                 vertices.append(edge.last_vertex)
         return vertices
 
-    def vertex_edges(self, vertex: OCCBrepVertex) -> list[OCCBrepEdge]:
+    def vertex_edges(self, vertex: BrepVertex) -> list[OCCBrepEdge]:
         """
         Identify the edges connected to a given vertex.
 
@@ -1401,7 +1589,8 @@ class OCCBrep(Brep):
             The edges connected to the given vertex.
 
         """
-        return [OCCBrepEdge(edge) for edge in _brep.ancestors(self.occ_shape, vertex.occ_vertex, 7, 6)]
+        attributes = _require_element_attributes(self.occ_shape)
+        return [OCCBrepEdge(edge, _attributes=attributes) for edge in _brep.ancestors(self.occ_shape, vertex.native_vertex, 7, 6)]
 
     def vertex_faces(self, vertex: OCCBrepVertex) -> list[OCCBrepFace]:
         """
@@ -1418,7 +1607,8 @@ class OCCBrep(Brep):
             The faces connected to the given vertex.
 
         """
-        return [OCCBrepFace(face) for face in _brep.ancestors(self.occ_shape, vertex.occ_vertex, 7, 4)]
+        attributes = _require_element_attributes(self.occ_shape)
+        return [OCCBrepFace(face, _attributes=attributes) for face in _brep.ancestors(self.occ_shape, vertex.occ_vertex, 7, 4)]
 
     def edge_faces(self, edge: OCCBrepEdge) -> list[OCCBrepFace]:
         """
@@ -1435,7 +1625,8 @@ class OCCBrep(Brep):
             The faces connected to the given edge.
 
         """
-        return [OCCBrepFace(face) for face in _brep.ancestors(self.occ_shape, edge.occ_edge, 6, 4)]
+        attributes = _require_element_attributes(self.occ_shape)
+        return [OCCBrepFace(face, _attributes=attributes) for face in _brep.ancestors(self.occ_shape, edge.occ_edge, 6, 4)]
 
     def edge_loops(self, edge: OCCBrepEdge) -> list[OCCBrepLoop]:
         """Identify the parent loops of an edge.
@@ -1451,7 +1642,8 @@ class OCCBrep(Brep):
             The loops containing the given edge.
 
         """
-        return [OCCBrepLoop(wire) for wire in _brep.ancestors(self.occ_shape, edge.occ_edge, 6, 5)]
+        attributes = _require_element_attributes(self.occ_shape)
+        return [OCCBrepLoop(wire, _attributes=attributes) for wire in _brep.ancestors(self.occ_shape, edge.occ_edge, 6, 5)]
 
     # ==============================================================================
     # Other Methods
@@ -1714,7 +1906,7 @@ class OCCBrep(Brep):
         None
 
         """
-        if self.is_closed:
+        if _brep.is_closed(self.occ_shape):
             if self.volume < 0.0:
                 self.native_brep = _brep.shape_reversed(self.occ_shape)
 
@@ -1773,7 +1965,12 @@ class OCCBrep(Brep):
             relative,
             tolerance,
         )
-        return [OCCBrepFace(face) for face in faces1], [OCCBrepFace(face) for face in faces2]
+        attributes1 = _require_element_attributes(self.occ_shape)
+        attributes2 = _require_element_attributes(other.occ_shape)
+        return (
+            [OCCBrepFace(face, _attributes=attributes1) for face in faces1],
+            [OCCBrepFace(face, _attributes=attributes2) for face in faces2],
+        )
 
     def overlap_intersection(
         self,
@@ -1915,7 +2112,9 @@ class OCCBrep(Brep):
         None
 
         """
-        self.occ_shape = _brep.transform(self.occ_shape, compas_transformation_to_trsf(matrix), True)
+        shape = _brep.transform(self.occ_shape, compas_transformation_to_trsf(matrix), True)
+        _remap_element_attributes(self.occ_shape, shape, copy=False)
+        self.occ_shape = shape
 
     def transformed(self, matrix: compas.geometry.Transformation) -> "OCCBrep":
         """
@@ -1932,6 +2131,7 @@ class OCCBrep(Brep):
 
         """
         shape = _brep.transform(self.occ_shape, compas_transformation_to_trsf(matrix), True)
+        _remap_element_attributes(self.occ_shape, shape, copy=True)
         return OCCBrep.from_shape(shape)
 
     def trim(self, plane: compas.geometry.Plane) -> None:
@@ -1954,14 +2154,16 @@ class OCCBrep(Brep):
         tools = [OCCBrepFace.from_plane(plane).occ_shape]
         results = split_shapes(arguments, tools)
 
-        occ_shape = None
+        shapes = []
         for test in results:
             point = compute_shape_centreofmass(test)
             if is_point_behind_plane(point, plane):
-                occ_shape = test
-                break
-        if occ_shape:
-            self.occ_shape = occ_shape
+                shapes.append(test)
+        if shapes:
+            if len(shapes) > 1:
+                self.occ_shape = _brep.compound_from_shapes(shapes)
+            else:
+                self.occ_shape = shapes[0]
 
     def trimmed(self, plane: compas.geometry.Plane) -> "OCCBrep":
         """Construct a copy of a Brep trimmed with a plane.
@@ -1993,4 +2195,4 @@ class OCCBrep(Brep):
         OCCBrep
 
         """
-        return Brep.from_native(_brep.offset(self.native_brep, distance))
+        return OCCBrep.from_native(_brep.offset(self.native_brep, distance))

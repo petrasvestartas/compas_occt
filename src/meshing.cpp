@@ -57,7 +57,7 @@ static nb::tuple tesselate(const Shape& s, double linear, double angular) {
         TopoDS_Face face = TopoDS::Face(ex.Current());
         TopLoc_Location loc;
         opencascade::handle<Poly_Triangulation> tri = BRep_Tool::Triangulation(face, loc);
-        if (tri.IsNull()) continue;
+        if (tri.IsNull()) throw std::runtime_error("A face of the shape could not be triangulated.");
 
         const gp_Trsf trsf = loc.Transformation();
         const int offset = nverts;
@@ -81,9 +81,18 @@ static nb::tuple tesselate(const Shape& s, double linear, double angular) {
         }
 
         for (TopExp_Explorer ee(face, TopAbs_EDGE); ee.More(); ee.Next()) {
-            opencascade::handle<Poly_PolygonOnTriangulation> pot =
-                BRep_Tool::PolygonOnTriangulation(TopoDS::Edge(ee.Current()), tri, loc);
-            if (pot.IsNull()) continue;
+            const TopoDS_Edge& edge = TopoDS::Edge(ee.Current());
+            opencascade::handle<Poly_PolygonOnTriangulation> pot = BRep_Tool::PolygonOnTriangulation(edge, tri, loc);
+            if (pot.IsNull()) {
+                // No polygon on the triangulation: sample the edge curve itself.
+                if (BRep_Tool::Degenerated(edge)) continue;
+                BRepAdaptor_Curve curve(edge);
+                GCPnts_TangentialDeflection discretizer(curve, angular, linear);
+                std::vector<Triple> poly;
+                for (int i = 1; i <= discretizer.NbPoints(); ++i) poly.push_back(from_pnt(discretizer.Value(i)));
+                if (poly.size() >= 2) edges.push_back(poly);
+                continue;
+            }
             std::vector<Triple> poly;
             const TColStd_Array1OfInteger& nodes = pot->Nodes();
             for (int i = nodes.Lower(); i <= nodes.Upper(); ++i) {

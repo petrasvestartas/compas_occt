@@ -2,6 +2,7 @@ from compas_viewer import Viewer
 
 from compas.colors import Color
 from compas.geometry import Box
+from compas.geometry import Brep
 from compas_occt.brep import OCCBrep
 
 box = OCCBrep.from_box(Box(1))
@@ -30,8 +31,8 @@ for edge in edges:
 
 for face in faces:
     brep = OCCBrep.from_brepfaces([face])
-    viewer.scene.add(brep, opacity=0.5)
+    viewer.scene.add(Brep.from_native(brep.native_brep), opacity=0.5)
 
-viewer.scene.add(box, linewidth=2, linecolor=Color(0.2, 0.2, 0.2), show_faces=False, show_points=False)
+viewer.scene.add(Brep.from_native(box.native_brep), linewidth=2, linecolor=Color(0.2, 0.2, 0.2), show_faces=False, show_points=False)
 
 viewer.show()

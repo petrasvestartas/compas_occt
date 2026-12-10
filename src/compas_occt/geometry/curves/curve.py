@@ -1,15 +1,22 @@
+from os import PathLike
+from typing import Literal
 from typing import Optional
+from typing import Self
 from typing import Union
+from typing import cast
+from typing import overload
 
+from compas.data import Data
 from compas.geometry import Box
 from compas.geometry import Curve
 from compas.geometry import Frame
 from compas.geometry import Point
 from compas.geometry import Polyline
-from compas.geometry import Transformation
 from compas.geometry import Vector
 from compas.geometry import distance_point_point
+from compas.geometry._typing import TransformationType
 from compas.itertools import linspace
+from compas.typing import PointLike
 from compas_occt import _occt as _curves
 from compas_occt.conversions import compas_transformation_to_trsf
 from compas_occt.conversions import point_to_compas
@@ -50,7 +57,7 @@ class OCCCurve(Curve):
         self._dimension = 3
         self._native_curve = native_curve
 
-    def __eq__(self, other: "OCCCurve") -> bool:
+    def __eq__(self, other: object) -> bool:
         raise NotImplementedError
 
     # ==============================================================================
@@ -110,19 +117,20 @@ class OCCCurve(Curve):
     # ==============================================================================
 
     @classmethod
-    def from_native(cls, native_curve) -> "OCCCurve":
+    def from_native(cls, curve: object) -> "OCCCurve":
         """Construct a curve from an existing OCC curve handle.
 
         Parameters
         ----------
-        native_curve
+        curve
+            An OCC `GeomCurve` handle.
 
         Returns
         -------
         OCCCurve
 
         """
-        return cls(native_curve)
+        return cls(curve)
 
     @classmethod
     def from_occ(cls, native_curve) -> "OCCCurve":
@@ -138,7 +146,7 @@ class OCCCurve(Curve):
     # Conversions
     # ==============================================================================
 
-    def to_step(self, filepath: str, schema: str = "AP203") -> None:
+    def to_step(self, filepath: str | PathLike[str], schema: str = "AP203") -> None:
         """Write the curve geometry to a STP file."""
         from compas_occt import _occt as _io
 
@@ -150,48 +158,112 @@ class OCCCurve(Curve):
         params = list(linspace(start, end, n))
         return [Point(*xyz) for xyz in _curves.curve_points_at(self._native_curve, params).tolist()]
 
-    def to_polyline(self, n: int = 100) -> Polyline:
-        """Convert the curve to a polyline."""
-        return Polyline(self.to_points(n=n))
+    def to_polyline(self, n: int = 128, domain: tuple[float, float] | None = None) -> Polyline:
+        """Convert the curve to a polyline.
+
+        Parameters
+        ----------
+        n
+            The number of polyline segments.
+        domain
+            The subset of the curve domain to discretize.
+
+        Returns
+        -------
+        Polyline
+
+        """
+        return Polyline(self.to_points(n=n + 1, domain=domain))
 
     # ==============================================================================
     # Methods
     # ==============================================================================
 
-    def copy(self) -> "OCCCurve":
-        """Make an independent copy of the current curve."""
-        cls = type(self)
-        return cls(_curves.curve_copy(self._native_curve))
+    def copy(self, cls: type[Data] | None = None, copy_guid: bool = False) -> Self:
+        """Make an independent copy of the current curve.
 
-    def transform(self, T: Transformation) -> None:
-        """Transform this curve."""
-        _curves.curve_transform(self._native_curve, compas_transformation_to_trsf(T))
+        Parameters
+        ----------
+        cls
+            The type of the copy. Defaults to the type of this curve.
+        copy_guid
+            If True, the copy has the same guid as this curve.
+
+        Returns
+        -------
+        OCCCurve
+
+        """
+        cls = cast(type[Self], cls or type(self))
+        copy = cls(_curves.curve_copy(self._native_curve), name=self.name)
+        if copy_guid:
+            copy._guid = self.guid
+        return copy
+
+    def transform(self, transformation: TransformationType) -> None:
+        """Transform this curve.
+
+        Parameters
+        ----------
+        transformation
+            A transformation or a nested transformation matrix.
+
+        Raises
+        ------
+        ValueError
+            If the transformation contains shear, nonuniform scaling, or a
+            projective component that Open CASCADE cannot represent.
+
+        """
+        _curves.curve_transform(self._native_curve, compas_transformation_to_trsf(transformation))
 
     def reverse(self) -> None:
         """Reverse the parametrisation of the curve."""
         _curves.curve_reverse(self._native_curve)
 
-    def point_at(self, t: float) -> Point:
+    def point_at(self, t: float, world: bool = True) -> Point:
         """Compute the point at a curve parameter.
 
+        Parameters
+        ----------
+        t
+            The curve parameter.
+        world
+            If `True`, return the point in world coordinates.
+            If `False`, return it in coordinates relative to the curve frame.
+
         Raises
         ------
         ValueError
             If the parameter is not in the curve domain.
 
         """
-        return point_to_compas(_curves.curve_point_at(self._native_curve, t))
+        point = point_to_compas(_curves.curve_point_at(self._native_curve, t))
+        if not world:
+            point.transform(self.transformation.inverse())
+        return point
 
-    def tangent_at(self, t: float) -> Vector:
+    def tangent_at(self, t: float, world: bool = True) -> Vector:
         """Compute the tangent vector at a curve parameter.
 
+        Parameters
+        ----------
+        t
+            The curve parameter.
+        world
+            If `True`, return the tangent in world coordinates.
+            If `False`, return it in coordinates relative to the curve frame.
+
         Raises
         ------
         ValueError
             If the parameter is not in the curve domain.
 
         """
-        return vector_to_compas(_curves.curve_tangent_at(self._native_curve, t))
+        tangent = vector_to_compas(_curves.curve_tangent_at(self._native_curve, t))
+        if not world:
+            tangent.transform(self.transformation.inverse())
+        return tangent
 
     def curvature_at(self, t: float) -> Vector:
         """Compute the curvature vector at a curve parameter.
@@ -220,26 +292,46 @@ class OCCCurve(Curve):
         """Compute the parameter at a given distance along the curve from a starting parameter."""
         return _curves.curve_parameter_at_distance(self._native_curve, t, distance, precision)
 
-    def aabb(self, precision: float = 0.0) -> Box:
-        """Compute the axis aligned bounding box of the curve."""
-        cmin, cmax = _curves.curve_aabb(self._native_curve, precision)
+    @property
+    def aabb(self) -> Box:
+        """The axis-aligned bounding box of the curve."""
+        cmin, cmax = _curves.curve_aabb(self._native_curve, 0.0)
         return Box.from_diagonal((point_to_compas(cmin), point_to_compas(cmax)))
 
-    def length(self, precision: float = 1e-3) -> float:
-        """Compute the length of the curve."""
-        return _curves.curve_length(self._native_curve, precision)
+    @property
+    def length(self) -> float:
+        """The length of the curve."""
+        return _curves.curve_length(self._native_curve, 1e-3)
+
+    @overload
+    def closest_point(self, point: PointLike, return_parameter: Literal[False] = False) -> Point: ...
+
+    @overload
+    def closest_point(self, point: PointLike, return_parameter: Literal[True]) -> tuple[Point, float]: ...
 
     def closest_point(
         self,
-        point: Point,
+        point: PointLike,
         return_parameter: bool = False,
-    ) -> Union[Point, tuple[Point, float], None]:
+    ) -> Union[Point, tuple[Point, float]]:
         """Compute the closest point on the curve to a given point.
 
         If an orthogonal projection is not possible, the start or end point is returned,
         whichever is closer.
 
+        Parameters
+        ----------
+        point
+            The test point.
+        return_parameter
+            If True, return the curve parameter in addition to the closest point.
+
+        Returns
+        -------
+        Point | tuple[Point, float]
+
         """
+        point = Point(point[0], point[1], point[2])
         result = _curves.curve_closest_point(self._native_curve, list(point))
 
         if result is not None:
@@ -285,6 +377,12 @@ class OCCCurve(Curve):
             return points
         return points, distance
 
+    @overload
+    def divide_by_count(self, count: int, return_points: Literal[False] = False, precision: float = 1e-6) -> list[float]: ...
+
+    @overload
+    def divide_by_count(self, count: int, return_points: Literal[True], precision: float = 1e-6) -> tuple[list[float], list[Point]]: ...
+
     def divide_by_count(
         self,
         count: int,
@@ -292,7 +390,7 @@ class OCCCurve(Curve):
         precision: float = 1e-6,
     ) -> Union[list[float], tuple[list[float], list[Point]]]:
         """Divide the curve into a specific number of equal length segments."""
-        L = self.length(precision=precision)
+        L = _curves.curve_length(self._native_curve, precision)
         length = L / count
         a, b = self.domain
         params = [a]
@@ -304,6 +402,12 @@ class OCCCurve(Curve):
         return params, points
 
     divide = divide_by_count
+
+    @overload
+    def divide_by_length(self, length: float, return_points: Literal[False] = False, precision: float = 1e-6) -> list[float]: ...
+
+    @overload
+    def divide_by_length(self, length: float, return_points: Literal[True], precision: float = 1e-6) -> tuple[list[float], list[Point]]: ...
 
     def divide_by_length(
         self,
@@ -317,7 +421,7 @@ class OCCCurve(Curve):
         of the curve.
 
         """
-        L = self.length(precision=precision)
+        L = _curves.curve_length(self._native_curve, precision)
         count = int(L / length)
         a, b = self.domain
         params = [a]
