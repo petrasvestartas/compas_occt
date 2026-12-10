@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   (`compas_occt.plugins.brep`, `.curves`, `.surfaces` and `.intersections`) instead of
   `__all_plugins__`, using the per-operation COMPAS 3 plugin categories.
 - The package ships a `py.typed` marker.
+- Built against OCCT 8.0.2 (was 8.0.0 patch 1).
 
 ### Removed
 

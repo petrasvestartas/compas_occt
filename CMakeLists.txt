@@ -83,9 +83,8 @@ if(NOT EXISTS "${OCCT_INSTALL_DIR}/my_include" OR NOT EXISTS "${OCCT_INSTALL_DIR
     ExternalProject_Add(
         occt_download
         # URL https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V7_9_1.zip
-        # Latest OCCT 8: V8_0_0_p1 (8.0.0 patch 1) - newer than the V8_0_0 release and the
-        # rc1..rc5 candidates; matches the local clone at C:/brg/OCCT (git describe = V8_0_0_p1).
-        URL https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_0_p1.zip
+        # Latest OCCT 8: V8_0_2 (8.0.2, Nov 2026).
+        URL https://github.com/Open-Cascade-SAS/OCCT/archive/refs/tags/V8_0_2.zip
         PREFIX ${OCCT_PREFIX}
         SOURCE_DIR ${OCCT_SRC_DIR}
         BINARY_DIR ${OCCT_BUILD_DIR}
