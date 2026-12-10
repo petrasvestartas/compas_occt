@@ -3,11 +3,14 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 
 ROOT = Path(__file__).parents[1]
 
 
 def test_brep_component_substitutability_has_no_diagnostics() -> None:
+    pytest.importorskip("pyright")
     fixture = ROOT / "tests" / "typing" / "brep_component_substitutability.py"
     result = subprocess.run(
         [

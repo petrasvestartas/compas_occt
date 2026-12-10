@@ -146,7 +146,7 @@ src/.build/**
 
 docs/api/generated/
 
-scripts/
+/scripts/
 
 .ruff_cache
 

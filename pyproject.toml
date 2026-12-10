@@ -151,9 +151,9 @@ CMAKE_POLICY_DEFAULT_CMP0135 = "NEW"
 
 [tool.cibuildwheel]
 build-verbosity = 3
-# typing-extensions is pinned >=4.14.1 to satisfy pydantic (pulled in transitively); without it
-# the test env resolves an older 4.12.x and pip emits a dependency-conflict warning.
-test-requires = ["numpy>=1.26", "compas>=3.0,<4", "pytest", "build", "typing-extensions>=4.14.1"]
+# No version specifiers here: on Windows cibuildwheel runs this install through cmd, which reads
+# `<` and `>` as redirections. The wheel's own metadata already requires compas>=3,<4.
+test-requires = ["numpy", "compas", "pytest", "build", "typing-extensions"]
 test-command = "pip list && pytest {project}/tests"
 build-frontend = "pip"
 # manylinux_2_28 (AlmaLinux 8), matching compas_cgal. The test step installs `compas`, which

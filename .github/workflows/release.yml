@@ -21,7 +21,7 @@ jobs:
       version: ${{ steps.release.outputs.version }}
     steps:
       - id: release
-        uses: compas-dev/compas-actions/release-check@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+        uses: compas-dev/compas-actions/release-check@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
 
   wheels:
     needs: detect
@@ -74,7 +74,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/package@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           sdist: true
           wheel: false
@@ -83,7 +83,7 @@ jobs:
         run: python -m pip wheel --no-deps dist/*.tar.gz --wheel-dir sdist-wheelhouse
       - name: Verify the source-built wheel
         run: python .github/scripts/verify_native_wheel.py sdist-wheelhouse/*.whl
-      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/package@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           build: false
           output-directory: sdist-wheelhouse
@@ -114,7 +114,7 @@ jobs:
           test "$(find dist -maxdepth 1 -name '*.whl' -type f | wc -l)" -eq 4
           test "$(find dist -maxdepth 1 -name '*.tar.gz' -type f | wc -l)" -eq 1
           test -z "$(find dist -maxdepth 1 -type f -size 0c -print -quit)"
-      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/package@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           build: false
           output-directory: dist
@@ -153,7 +153,7 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: compas-dev/compas-actions/github-release@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/github-release@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           github-token: ${{ github.token }}
           tag-name: ${{ needs.detect.outputs.tag }}

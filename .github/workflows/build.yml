@@ -35,7 +35,7 @@ jobs:
         with:
           path: external
           key: occt-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('CMakeLists.txt') }}
-      - uses: compas-dev/compas-actions/setup-python@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/setup-python@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           python-version: ${{ matrix.python }}
           dependency-groups: dev
@@ -127,7 +127,7 @@ jobs:
         with:
           name: wheels-${{ matrix.platform }}
           path: wheelhouse
-      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/package@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           build: false
           output-directory: wheelhouse
@@ -168,7 +168,7 @@ jobs:
       - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
         with:
           python-version: "3.12"
-      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/package@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           sdist: true
           wheel: false
@@ -177,7 +177,7 @@ jobs:
         run: python -m pip wheel --no-deps dist/*.tar.gz --wheel-dir sdist-wheelhouse
       - name: Verify the source-built wheel
         run: python .github/scripts/verify_native_wheel.py sdist-wheelhouse/*.whl
-      - uses: compas-dev/compas-actions/package@5c64e6e2b576a1232d28fed47d9478ca8eb63b2d # v2 candidate
+      - uses: compas-dev/compas-actions/package@b15118e60ad1a35f2231470312e4734022785a81 # v2.0.0
         with:
           build: false
           output-directory: sdist-wheelhouse

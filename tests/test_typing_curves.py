@@ -1,3 +1,4 @@
+import pytest
 import json
 import subprocess
 import sys
@@ -16,6 +17,7 @@ ROOT = Path(__file__).parents[1]
 
 
 def test_curve_typing_fixture_has_no_diagnostics():
+    pytest.importorskip("pyright")
     fixture = ROOT / "tests" / "typing" / "curve_substitutability.py"
     result = subprocess.run(
         [
